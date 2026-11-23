@@ -105,6 +105,46 @@ test('invalid scores are visible but cannot contribute map points', () => {
   assert.equal(scoring.computeSuperligaStandings(params).league.standings.find(p => p.steamId === '1').totalPoints, 45);
 });
 
+test('knockout seeds go to the top two eligible players in standings order', () => {
+  const groups = [
+    { id: 'A', rows: [
+      { steamId: 'a1', nightsPlayed: 4, mapsPlayed: 10, captainNights: 1 },
+      { steamId: 'a2', nightsPlayed: 7, mapsPlayed: 14, captainNights: 0 },
+      { steamId: 'a3', nightsPlayed: 5, mapsPlayed: 10, captainNights: 1 },
+      { steamId: 'a4', nightsPlayed: 8, mapsPlayed: 16, captainNights: 2 },
+      { steamId: 'a5', nightsPlayed: 9, mapsPlayed: 18, captainNights: 2 },
+    ] },
+    { id: 'B', rows: [{ steamId: 'b1', nightsPlayed: 5, mapsPlayed: 10, captainNights: 1 }] },
+  ];
+
+  assert.deepEqual(mundial.getMundialGroupQualifiers(groups[0].rows).map(row => row.steamId), ['a3', 'a4']);
+  const { matches } = mundial.buildBracket(groups, {}, { seedsKnown: true });
+  assert.deepEqual(matches.qf1.player1, { steamId: 'a3', seed: 'A1' });
+  assert.equal(matches.qf1.player2, null);
+  assert.deepEqual(matches.qf3.player1, { steamId: 'b1', seed: 'B1' });
+  assert.deepEqual(matches.qf3.player2, { steamId: 'a4', seed: 'A2' });
+  assert.equal(mundial.buildBracket(groups, {}, { seedsKnown: false }).matches.qf1.player1, null);
+});
+
+test('qualification counts only played group nights and captaincy on those nights', () => {
+  const params = fixture();
+  params.sonmacByDate = {};
+  params.mapOverrides = {};
+  params.manualNights = {};
+  params.captainsByDate = {};
+  params.upToNight = 5;
+  for (let i = 1; i <= 6; i++) {
+    const date = `2026-10-0${i}`;
+    params.sonmacByDate[date] = { maps: { de_dust2: map(), de_mirage: map() } };
+    params.captainsByDate[date] = { team1: captain(i < 6 ? '3' : '1'), team2: captain('2') };
+  }
+  const rows = scoring.computeSuperligaStandings(params).league.standings;
+  assert.deepEqual(rows.map(row => [row.steamId, row.nightsPlayed, row.captainNights]), [
+    ['1', 5, 0], ['2', 5, 5], ['3', 0, 0],
+  ]);
+  assert.deepEqual(mundial.getMundialGroupQualifiers(rows).map(row => row.steamId), ['2']);
+});
+
 test('public panel renders scores, sources, captains and reasons, and guards loading/errors', () => {
   const params = fixture();
   const props = { nights: audit(params), scoring: params.config.scoring, groupStageLength: 2, nameOf: id => shared.displayNameForSteamId(id, params.playersIndex), loading: false, error: false, onRetry() {} };

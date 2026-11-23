@@ -2,7 +2,7 @@
 
 Batak Mundial follows Superliga. Pots are seeded from the final Superliga
 standings (1-4 → pot 1, 5-8 → pot 2, …), a draw places one player from each pot
-in each of four groups, and the top two of every group reach an eight-player
+in each of four groups, and the top two eligible players in each group reach the
 knockout bracket. There is no promotion or relegation. Night scoring is
 identical to Superliga (`src/lib/superliga.ts`).
 
@@ -91,8 +91,14 @@ They are keyed by date, and each season reads only its own date range.
 
 ## Bracket
 
+Players qualify by appearing on at least five counted group-stage nights and
+serving as captain on at least one of those nights. Each night counts once.
+The two highest-ranked eligible players in each group receive its seeds.
+Group standings retain their scoring order. If fewer than two players in a
+group qualify, the unfilled seeds stay vacant.
+
 QF1 A1–B2, QF2 C1–D2, QF3 B1–A2, QF4 D1–C2; SF1 = QF1/QF2 winners, SF2 = QF3/QF4
-winners. Group winners can meet their own group's runner-up only in the final.
+winners. The two qualifiers from the same group can meet only in the final.
 Until the group stage is complete, the bracket shows the current standings as
 provisional. A saved result keeps the pairing that was saved with it.
 

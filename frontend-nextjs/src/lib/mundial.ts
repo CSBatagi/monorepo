@@ -5,7 +5,7 @@
  * - Kura: her gruba her torbadan en fazla bir oyuncu (Dünya Kupası eleme grubu usulü).
  * - Grup aşaması: puanlama birebir Superliga ile aynıdır (bkz. superliga.ts);
  *   sıralama grup içinde yapılır. Düşme/çıkma yoktur.
- * - Grupların ilk iki oyuncusu çeyrek finale kalır; çeyrek final → yarı final → final.
+ * - Her grupta katılım koşullarını sağlayan ilk iki oyuncu çeyrek finale kalır.
  */
 
 import type { CaptainsByDateSnapshot, SonmacByDate } from './batakAllStars';
@@ -58,6 +58,8 @@ export type MundialConfig = {
 };
 
 export const MUNDIAL_QUALIFIERS_PER_GROUP = 2;
+export const MUNDIAL_MIN_NIGHTS_PLAYED = 5;
+export const MUNDIAL_MIN_CAPTAIN_NIGHTS = 1;
 
 // ── Kura (backend ile aynı şekil: backend/mundialDraw.js) ─────────────────────
 // Kura tıklamayla ilerler: her tıklama tek top açar — önce oyuncu, sonra o
@@ -207,6 +209,12 @@ export type MundialGroupTable = {
   rows: SuperligaPlayerStanding[];
 };
 
+export function getMundialGroupQualifiers(rows: MundialGroupTable['rows']): MundialGroupTable['rows'] {
+  return rows.filter((row) =>
+    row.nightsPlayed >= MUNDIAL_MIN_NIGHTS_PLAYED && row.captainNights >= MUNDIAL_MIN_CAPTAIN_NIGHTS,
+  ).slice(0, MUNDIAL_QUALIFIERS_PER_GROUP);
+}
+
 /** Genel sıralamayı (Superliga puanlaması) gruplara böler; grup içi sıra korunur. */
 export function splitStandingsIntoGroups(
   standings: SuperligaPlayerStanding[],
@@ -272,7 +280,7 @@ export function buildBracket(
   const seedMap = new Map<string, string>();
   if (groups && options.seedsKnown) {
     for (const g of groups) {
-      g.rows.slice(0, MUNDIAL_QUALIFIERS_PER_GROUP).forEach((row, i) => seedMap.set(`${g.id}${i + 1}`, row.steamId));
+      getMundialGroupQualifiers(g.rows).forEach((row, i) => seedMap.set(`${g.id}${i + 1}`, row.steamId));
     }
   }
   const seedOfSteamId = new Map<string, string>();

@@ -18,10 +18,12 @@ import {
   type SuperligaPlayerStanding,
 } from '@/lib/superliga';
 import {
-  MUNDIAL_QUALIFIERS_PER_GROUP,
+  MUNDIAL_MIN_CAPTAIN_NIGHTS,
+  MUNDIAL_MIN_NIGHTS_PLAYED,
   buildBracket,
   buildMundialMatchNights,
   drawParticipants,
+  getMundialGroupQualifiers,
   isDrawComplete,
   potIndexBySteamId,
   splitStandingsIntoGroups,
@@ -79,6 +81,7 @@ function GroupTable({
   onToggle: (steamId: string) => void;
 }) {
   const isDeath = group.rows.some((row) => wildcardIds.has(row.steamId));
+  const qualifiers = new Set(showQualifiers ? getMundialGroupQualifiers(group.rows).map((row) => row.steamId) : []);
   return (
     <div className={styles.groupCard}>
       <div className={styles.groupHead}>
@@ -94,14 +97,14 @@ function GroupTable({
               <th>Oyuncu</th>
               <th title="Oynanan gece">Gece</th>
               <th className={styles.hideSm} title="Kazanılan / oynanan harita">Harita</th>
-              <th className={styles.hideSm} title="Kaptanlık gecesi">Kpt.</th>
+              <th title="Kaptanlık gecesi">Kpt.</th>
               <th className={styles.hideSm} title="Toplam puan">Top.</th>
               <th title="Gece başına ortalama puan">Ort.</th>
             </tr>
           </thead>
           <tbody>
             {group.rows.map((row, idx) => {
-              const qualifies = showQualifiers && idx < MUNDIAL_QUALIFIERS_PER_GROUP;
+              const qualifies = qualifiers.has(row.steamId);
               const prev = previousRanks?.get(row.steamId);
               const change: SuperligaPlayerStanding['positionChange'] = !previousRanks
                 ? undefined
@@ -122,7 +125,7 @@ function GroupTable({
                     </td>
                     <td>{row.nightsPlayed}</td>
                     <td className={styles.hideSm}>{row.mapsWon}/{row.mapsPlayed}</td>
-                    <td className={styles.hideSm}>{row.captainNights}</td>
+                    <td>{row.captainNights}</td>
                     <td className={styles.hideSm}>{row.totalPoints}</td>
                     <td><span className={styles.avg}>{row.avgPoints.toFixed(1)}</span></td>
                   </tr>
@@ -168,7 +171,7 @@ function FormatPanel({ config, nameOf }: { config: MundialConfig; nameOf: (id: s
           <li>Kurayla <b>{groupCount} gruba</b> ayrılıyoruz; her grupta her torbadan <b>en fazla bir</b> oyuncu var (Dünya Kupası eleme grubu usulü).</li>
           <li><b>Düşme/çıkma yok.</b> Bu sezonu &quot;altta kalan alt ligden başlar&quot; diye oynamadık.</li>
           <li>Grup aşaması <b>{config.groupStageLength || 15} gece</b> sürer. Maçlar her zamanki gibi karışık takımlarla oynanır; sıralama grup içinde yapılır.</li>
-          <li>Her grubun <b>ilk iki</b> oyuncusu çeyrek finale kalır; oradan 8 kişilik klasik eleme tablosu.</li>
+          <li>Çeyrek finale kalmak için grup aşamasında <b>en az {MUNDIAL_MIN_NIGHTS_PLAYED} gece oynamak</b> ve bu gecelerin <b>en az {MUNDIAL_MIN_CAPTAIN_NIGHTS} tanesinde kaptanlık yapmak</b> gerekir. Her grupta bu koşulları sağlayan en üst sıradaki iki oyuncu çeyrek finale kalır.</li>
           <li>Gruptan çıkan bir oyuncu en fazla <b>3 maç</b> daha oynar (çeyrek final, yarı final, final).</li>
           <li>Format tutarsa bir sonraki sezonun torbaları bu sezonun puanlarına göre yeniden oluşturulur ve yeniden kura çekilir.</li>
         </ul>
@@ -399,7 +402,7 @@ export default function MundialClient({
         <div className={styles.heroKicker}>YENİ SEZON · SUPERLIGA&apos;NIN DEVAMI</div>
         <div className={styles.heroTitle}>Kura · Gruplar · Kupa</div>
         <p className={styles.heroText}>
-          Torbalar, kura, 5&apos;er kişilik gruplar. Gruplarda ilk ikiye giren çeyrek finale kalır, gerisi klasik eleme.
+          Torbalar, kura, 5&apos;er kişilik gruplar. Her grupta katılım koşullarını sağlayan en üst sıradaki iki oyuncu çeyrek finale kalır.
           Düşme yok, puanlama Superliga ile aynı.
         </p>
         <div className={styles.heroFacts}>
@@ -408,7 +411,6 @@ export default function MundialClient({
           </span>
           <span className={styles.heroFact}>{participantCount}{liveDraw ? '' : '+'} oyuncu</span>
           <span className={styles.heroFact}>{config.pots.length} torba · {config.groupCount || 4} grup</span>
-          <span className={styles.heroFact}>İlk 2 → çeyrek final</span>
           {seasonStart && <span className={styles.heroFact}>Başlangıç: {seasonStart}</span>}
         </div>
       </section>
@@ -475,7 +477,8 @@ export default function MundialClient({
               </div>
             )}
             <div className={styles.legend}>
-              <span><span className={styles.legendSwatch} />İlk iki: çeyrek final</span>
+              <span><span className={styles.legendSwatch} />Çeyrek final sırası</span>
+              <span>Eleme koşulu · En az {MUNDIAL_MIN_NIGHTS_PLAYED} oynanan gece ve {MUNDIAL_MIN_CAPTAIN_NIGHTS} kaptanlık gecesi</span>
               <span>Sıralama: gece başına ortalama puan</span>
               <span>Satıra tıkla: gece gece puanlar</span>
             </div>

@@ -179,7 +179,7 @@ export default function MundialBracket({
           : seedsKnown
             ? 'Grup aşaması sürüyor — tablo "şu an bitseydi" durumunu gösterir.'
             : 'Grup aşaması başlayınca eşleşmeler burada görünür.'}
-        {' '}Grup birincileri kendi grubunun ikincisiyle ancak finalde karşılaşabilir. Gruptan çıkan bir oyuncu en fazla 3 maç daha oynar.
+        {' '}Her gruptan katılım koşullarını sağlayan en üst sıradaki iki oyuncu eşleşir. Aynı gruptan çıkan oyuncular ancak finalde karşılaşabilir.
       </p>
       <div className={styles.bracket}>
         <div className={styles.round}>
