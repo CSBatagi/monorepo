@@ -1,0 +1,17 @@
+[Unit]
+Description=Update TeamSpeak 6 server container when a newer image is available
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=clawd
+Group=clawd
+WorkingDirectory=/srv/csbatagi
+ExecStart=/srv/csbatagi/ops/teamspeak/update-teamspeak.sh
+StandardOutput=journal
+StandardError=journal
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

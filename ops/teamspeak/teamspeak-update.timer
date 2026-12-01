@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily check for TeamSpeak 6 server container updates
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 UTC
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

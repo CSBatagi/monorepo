@@ -362,6 +362,14 @@ jobs:
           scp ops/backup/csbatagi-backup.service ops/backup/csbatagi-backup.timer deploy-target:/tmp/
           ssh deploy-target "sudo mv /tmp/csbatagi-backup.service /tmp/csbatagi-backup.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now csbatagi-backup.timer"
 
+      - name: Deploy automated TeamSpeak update systemd timer and script
+        run: |
+          ssh deploy-target "mkdir -p /srv/csbatagi/ops/teamspeak"
+          scp ops/teamspeak/update-teamspeak.sh deploy-target:/srv/csbatagi/ops/teamspeak/update-teamspeak.sh
+          ssh deploy-target "chmod +x /srv/csbatagi/ops/teamspeak/update-teamspeak.sh"
+          scp ops/teamspeak/teamspeak-update.service ops/teamspeak/teamspeak-update.timer deploy-target:/tmp/
+          ssh deploy-target "sudo mv /tmp/teamspeak-update.service /tmp/teamspeak-update.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now teamspeak-update.timer"
+
       - name: Run database migrations if changed
         if: needs.check-changes.outputs.migrations == 'true'
         run: |
