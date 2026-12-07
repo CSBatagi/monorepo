@@ -44,6 +44,9 @@ report a played map if it is missing from the list.
   "ölüm grubu".
 - `drawOperators`: Steam IDs that may start and drive the draw in addition to
   admins.
+- `knockoutPairings`: optional quarter-final pairings set by the organizers,
+  `{ "qf2": [steamId, steamId], … }`. A listed slot uses these two players
+  instead of its seeds; other slots keep the seeded pairing.
 
 ## Draw (kura)
 
@@ -101,6 +104,11 @@ QF1 A1–B2, QF2 C1–D2, QF3 B1–A2, QF4 D1–C2; SF1 = QF1/QF2 winners, SF2 =
 winners. The two qualifiers from the same group can meet only in the final.
 Until the group stage is complete, the bracket shows the current standings as
 provisional. A saved result keeps the pairing that was saved with it.
+
+2026 season change: the organizers re-paired QF2 as eskisigibi (C1)–bobinaj
+(D1) and QF4 as wormik (D2)–HiLLbili (C2) through `knockoutPairings`. Each
+player keeps the seed label of their group position. Same-group players
+still meet only in the final.
 
 ## Archive
 

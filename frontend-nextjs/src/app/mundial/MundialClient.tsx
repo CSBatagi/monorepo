@@ -367,8 +367,8 @@ export default function MundialClient({
   const finalGroups = useMemo(() => (draw ? splitStandingsIntoGroups(groupStage.league.standings, draw) : null), [draw, groupStage]);
   const seedsKnown = !!draw && playedNights > 0;
   const bracket = useMemo(
-    () => buildBracket(finalGroups, knockoutResults, { seedsKnown }),
-    [finalGroups, knockoutResults, seedsKnown],
+    () => buildBracket(finalGroups, knockoutResults, { seedsKnown, pairings: config.knockoutPairings }),
+    [finalGroups, knockoutResults, seedsKnown, config.knockoutPairings],
   );
 
   const potOf = useMemo(() => potIndexBySteamId(draw), [draw]);

@@ -126,6 +126,17 @@ test('knockout seeds go to the top two eligible players in standings order', () 
   assert.equal(mundial.buildBracket(groups, {}, { seedsKnown: false }).matches.qf1.player1, null);
 });
 
+test('configured quarter-final pairings replace the seeded ones and feed the semi-finals', () => {
+  const row = steamId => ({ steamId, nightsPlayed: 5, mapsPlayed: 10, captainNights: 1 });
+  const groups = ['A', 'B', 'C', 'D'].map(id => ({ id, rows: [row(`${id.toLowerCase()}1`), row(`${id.toLowerCase()}2`)] }));
+  const pairings = { qf2: ['c1', 'd1'], qf4: ['d2', 'c2'] };
+  const { matches } = mundial.buildBracket(groups, { qf2: { player1SteamId: 'c1', player2SteamId: 'd1', winnerSteamId: 'c1' } }, { seedsKnown: true, pairings });
+  assert.deepEqual([matches.qf2.player1, matches.qf2.player2], [{ steamId: 'c1', seed: 'C1' }, { steamId: 'd1', seed: 'D1' }]);
+  assert.deepEqual([matches.qf4.player1, matches.qf4.player2], [{ steamId: 'd2', seed: 'D2' }, { steamId: 'c2', seed: 'C2' }]);
+  assert.deepEqual(matches.qf1.player2, { steamId: 'b2', seed: 'B2' }); // untouched slots keep the seeded pairing
+  assert.deepEqual(matches.sf1.player2, { steamId: 'c1', seed: 'C1' });
+});
+
 test('qualification counts only played group nights and captaincy on those nights', () => {
   const params = fixture();
   params.sonmacByDate = {};

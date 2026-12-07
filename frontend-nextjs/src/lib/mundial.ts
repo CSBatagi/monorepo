@@ -54,6 +54,8 @@ export type MundialConfig = {
   wildcards?: string[];
   /** Yöneticilere ek olarak kura toplarını açabilen oyuncular (Steam ID). */
   drawOperators?: string[];
+  /** Organizasyon kararıyla değiştirilen çeyrek final eşleşmeleri (Steam ID çifti). */
+  knockoutPairings?: MundialKnockoutPairings;
   notes?: Record<string, string>;
 };
 
@@ -90,6 +92,7 @@ export type MundialDraw = {
 
 export const KNOCKOUT_SLOTS = ['qf1', 'qf2', 'qf3', 'qf4', 'sf1', 'sf2', 'final'] as const;
 export type MundialKnockoutSlot = typeof KNOCKOUT_SLOTS[number];
+export type MundialKnockoutPairings = Partial<Record<'qf1' | 'qf2' | 'qf3' | 'qf4', [string, string]>>;
 
 export type MundialKnockoutResult = {
   player1SteamId: string;
@@ -275,7 +278,7 @@ const SHORT_LABELS: Record<MundialKnockoutSlot, string> = {
 export function buildBracket(
   groups: MundialGroupTable[] | null,
   results: Partial<Record<MundialKnockoutSlot, MundialKnockoutResult>>,
-  options: { seedsKnown: boolean },
+  options: { seedsKnown: boolean; pairings?: MundialKnockoutPairings },
 ): { matches: Record<MundialKnockoutSlot, BracketMatch>; championSteamId: string | null } {
   const seedMap = new Map<string, string>();
   if (groups && options.seedsKnown) {
@@ -302,10 +305,17 @@ export function buildBracket(
       const [s1, s2] = QF_SEEDS[slot];
       ph1 = `${s1.slice(0, 1)} Grubu ${s1.slice(1)}.`;
       ph2 = `${s2.slice(0, 1)} Grubu ${s2.slice(1)}.`;
-      p1 = entrant(seedMap.get(s1));
-      p2 = entrant(seedMap.get(s2));
-      if (p1) p1 = { ...p1, seed: s1 };
-      if (p2) p2 = { ...p2, seed: s2 };
+      const paired = options.pairings?.[slot];
+      if (paired) {
+        // Elle belirlenen eşleşme; tohumlar grup sıralamasındaki gerçek yerleri gösterir.
+        p1 = entrant(paired[0]);
+        p2 = entrant(paired[1]);
+      } else {
+        p1 = entrant(seedMap.get(s1));
+        p2 = entrant(seedMap.get(s2));
+        if (p1) p1 = { ...p1, seed: s1 };
+        if (p2) p2 = { ...p2, seed: s2 };
+      }
     } else {
       const [f1, f2] = FEEDERS[slot];
       ph1 = `${SHORT_LABELS[f1]} galibi`;
