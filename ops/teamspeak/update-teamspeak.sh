@@ -14,6 +14,19 @@ BACKUP_DIR="${BACKUP_DIR:-/srv/csbatagi/teamspeak6-backups}"
 SECRETS_FILE="${SECRETS_FILE:-/srv/csbatagi/.teamspeak6_server_secrets}"
 QUERY_BASE_URL="${QUERY_BASE_URL:-http://127.0.0.1:10080}"
 KEEP_BACKUPS="${KEEP_BACKUPS:-5}"
+FORCE_RECOVERY="${FORCE_RECOVERY:-false}"
+
+for arg in "$@"; do
+  case "$arg" in
+    --force-recovery)
+      FORCE_RECOVERY=true
+      ;;
+    *)
+      echo "Unknown argument: $arg" >&2
+      exit 2
+      ;;
+  esac
+done
 
 stopped_for_update=false
 
@@ -135,6 +148,10 @@ docker compose -f "$COMPOSE_FILE" pull "$SERVICE_NAME"
 target_image="$(docker image inspect --format '{{.Id}}' "$IMAGE_NAME")"
 
 if [ "$old_image" = "$target_image" ]; then
+  if [ "$FORCE_RECOVERY" = "true" ]; then
+    log "ERROR: Latest image (${target_image}) matches the expired container image; no newer image available yet."
+    exit 1
+  fi
   if [ "$container_state" = "true false" ]; then
     log "Already running latest image (${target_image}); no update needed."
     exit 0
@@ -150,7 +167,9 @@ fi
 
 log "New image available: ${old_image:-none} -> ${target_image}"
 
-if [ "$container_state" = "true false" ]; then
+if [ "$FORCE_RECOVERY" = "true" ]; then
+  log "Forced recovery mode enabled; bypassing voice-client deferral and recreating container."
+elif [ "$container_state" = "true false" ]; then
   if voice_count="$(count_voice_clients)"; then
     if [ "$voice_count" -gt 0 ]; then
       log "Deferring update: ${voice_count} voice client(s) currently connected."

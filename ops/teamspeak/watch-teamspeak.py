@@ -74,21 +74,30 @@ def attempt_recovery(last_failed_pull: float) -> tuple[float, int]:
         )
         return last_failed_pull, time.time_ns()
 
-    log("Triggering reactive TeamSpeak recovery via update-teamspeak.sh...")
-    res = subprocess.run([UPDATE_SCRIPT])
+    old_image = (inspect_container() or {}).get("Image", "")
+    log("Triggering reactive TeamSpeak recovery via update-teamspeak.sh --force-recovery...")
+    res = subprocess.run([UPDATE_SCRIPT, "--force-recovery"])
     ignore_before_ns = time.time_ns()
 
     time.sleep(2)
-    info = inspect_container()
-    state = (info or {}).get("State", {})
-    if res.returncode == 0 and state.get("Running") and not state.get("Restarting"):
-        log("Reactive recovery succeeded; container is running cleanly.")
+    info = inspect_container() or {}
+    state = info.get("State", {})
+    new_image = info.get("Image", "")
+    image_changed = bool(new_image) and new_image != old_image
+    if (
+        res.returncode == 0
+        and image_changed
+        and state.get("Running")
+        and not state.get("Restarting")
+    ):
+        log(f"Reactive recovery succeeded on new image ({new_image}); container is running cleanly.")
         return 0.0, ignore_before_ns
 
     log(
-        "Reactive recovery did not yield a healthy container yet "
-        f"(rc={res.returncode}, running={state.get('Running')}, "
-        f"restarting={state.get('Restarting')}); entering {COOLDOWN_SECONDS}s cooldown."
+        "Reactive recovery did not verify a new healthy container yet "
+        f"(rc={res.returncode}, image_changed={image_changed}, "
+        f"running={state.get('Running')}, restarting={state.get('Restarting')}); "
+        f"entering {COOLDOWN_SECONDS}s cooldown."
     )
     return time.monotonic(), ignore_before_ns
 
