@@ -37,8 +37,8 @@ log() {
 cleanup() {
   local exit_code=$?
   if [ "$stopped_for_update" = "true" ]; then
-    log "WARNING: Exiting after stopping '${SERVICE_NAME}' (code=${exit_code}); ensuring service is started..."
-    docker compose -f "$COMPOSE_FILE" up -d "$SERVICE_NAME" >/dev/null 2>&1 || true
+    log "WARNING: Exiting after stopping '${SERVICE_NAME}' (code=${exit_code}); restarting existing container without upgrading..."
+    docker compose -f "$COMPOSE_FILE" start "$SERVICE_NAME" >/dev/null 2>&1 || true
   fi
   exit "$exit_code"
 }
