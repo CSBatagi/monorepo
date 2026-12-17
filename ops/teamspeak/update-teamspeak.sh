@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Automated TeamSpeak 6 server image update script.
-# Pulls the configured image, skips restarts while voice clients are connected
-# (unless the container is unhealthy/not running), backs up tsserver.sqlitedb,
-# recreates the container, and prunes the superseded image.
+# TeamSpeak 6 server image update & recovery script.
+# Pulls the configured image, skips restarts while healthy voice clients are connected,
+# stages and verifies a WAL-safe tsserver.sqlitedb backup, recreates the container,
+# guarantees the container is brought back up if stopped, and prunes the old image.
 set -euo pipefail
 
 COMPOSE_FILE="${COMPOSE_FILE:-/srv/csbatagi/docker-compose.yml}"
@@ -15,9 +15,21 @@ SECRETS_FILE="${SECRETS_FILE:-/srv/csbatagi/.teamspeak6_server_secrets}"
 QUERY_BASE_URL="${QUERY_BASE_URL:-http://127.0.0.1:10080}"
 KEEP_BACKUPS="${KEEP_BACKUPS:-5}"
 
+stopped_for_update=false
+
 log() {
   printf '[%s] %s\n' "$(date -u +'%Y-%m-%d %H:%M:%SZ')" "$*"
 }
+
+cleanup() {
+  local exit_code=$?
+  if [ "$stopped_for_update" = "true" ]; then
+    log "WARNING: Exiting after stopping '${SERVICE_NAME}' (code=${exit_code}); ensuring service is started..."
+    docker compose -f "$COMPOSE_FILE" up -d "$SERVICE_NAME" >/dev/null 2>&1 || true
+  fi
+  exit "$exit_code"
+}
+trap cleanup EXIT
 
 for cmd in docker curl python3; do
   command -v "$cmd" >/dev/null 2>&1 || { log "ERROR: $cmd command not found"; exit 1; }
@@ -66,18 +78,46 @@ backup_sqlite_db() {
   backup_path="${BACKUP_DIR}/tsserver-${timestamp}.sqlitedb"
 
   log "Backing up TeamSpeak database to ${backup_path}..."
+  # Stage the DB (+ any WAL/SHM files) into a writable temp dir before opening with sqlite3.
+  # DATA_DIR is owned by 9987:9987, so opening a WAL database directly as clawd fails when
+  # SQLite tries to create/open -shm after a clean container shutdown.
   python3 - "$db_path" "$backup_path" <<'PY'
+import os
+import shutil
 import sqlite3
 import sys
+import tempfile
 
-src_path, dst_path = sys.argv[1], sys.argv[2]
-src = sqlite3.connect(src_path)
-dst = sqlite3.connect(dst_path)
+src_db, dst_db = sys.argv[1], sys.argv[2]
+backup_dir = os.path.dirname(dst_db)
+tmp_backup = os.path.join(backup_dir, f".{os.path.basename(dst_db)}.tmp")
+
+stage_dir = tempfile.mkdtemp(prefix="ts-db-stage-")
 try:
-    src.backup(dst)
+    for suffix in ("", "-wal", "-shm"):
+        candidate = f"{src_db}{suffix}"
+        if os.path.isfile(candidate):
+            shutil.copy2(candidate, os.path.join(stage_dir, os.path.basename(candidate)))
+
+    staged_db = os.path.join(stage_dir, os.path.basename(src_db))
+    src = sqlite3.connect(staged_db)
+    dst = sqlite3.connect(tmp_backup)
+    try:
+        src.backup(dst)
+        check = dst.execute("PRAGMA quick_check").fetchone()
+        if not check or check[0] != "ok":
+            raise RuntimeError(f"SQLite backup integrity check failed: {check}")
+    finally:
+        dst.close()
+        src.close()
+
+    if os.path.getsize(tmp_backup) <= 0:
+        raise RuntimeError("SQLite backup produced an empty file")
+    os.replace(tmp_backup, dst_db)
 finally:
-    dst.close()
-    src.close()
+    if os.path.exists(tmp_backup):
+        os.remove(tmp_backup)
+    shutil.rmtree(stage_dir, ignore_errors=True)
 PY
 
   # Keep only the most recent backups
@@ -118,19 +158,22 @@ if [ "$container_state" = "true false" ]; then
     fi
     log "No voice clients connected; proceeding with update."
   else
-    log "WARNING: Could not query connected clients; proceeding because update is scheduled off-peak."
+    log "WARNING: Could not query connected clients; skipping restart while healthy."
+    exit 0
   fi
 else
   log "Container is not healthy (${container_state}); proceeding with immediate recovery update."
 fi
 
 log "Stopping '${SERVICE_NAME}' before database backup..."
+stopped_for_update=true
 docker compose -f "$COMPOSE_FILE" stop "$SERVICE_NAME"
 
 backup_sqlite_db
 
 log "Starting '${SERVICE_NAME}' with updated image..."
 docker compose -f "$COMPOSE_FILE" up -d "$SERVICE_NAME"
+stopped_for_update=false
 
 healthy=false
 for _ in 1 2 3 4 5; do

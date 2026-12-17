@@ -362,13 +362,13 @@ jobs:
           scp ops/backup/csbatagi-backup.service ops/backup/csbatagi-backup.timer deploy-target:/tmp/
           ssh deploy-target "sudo mv /tmp/csbatagi-backup.service /tmp/csbatagi-backup.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now csbatagi-backup.timer"
 
-      - name: Deploy automated TeamSpeak update systemd timer and script
+      - name: Deploy automated TeamSpeak reactive recovery service and script
         run: |
           ssh deploy-target "mkdir -p /srv/csbatagi/ops/teamspeak"
-          scp ops/teamspeak/update-teamspeak.sh deploy-target:/srv/csbatagi/ops/teamspeak/update-teamspeak.sh
-          ssh deploy-target "chmod +x /srv/csbatagi/ops/teamspeak/update-teamspeak.sh"
-          scp ops/teamspeak/teamspeak-update.service ops/teamspeak/teamspeak-update.timer deploy-target:/tmp/
-          ssh deploy-target "sudo mv /tmp/teamspeak-update.service /tmp/teamspeak-update.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now teamspeak-update.timer"
+          scp ops/teamspeak/update-teamspeak.sh ops/teamspeak/watch-teamspeak.py deploy-target:/srv/csbatagi/ops/teamspeak/
+          ssh deploy-target "chmod +x /srv/csbatagi/ops/teamspeak/update-teamspeak.sh /srv/csbatagi/ops/teamspeak/watch-teamspeak.py"
+          scp ops/teamspeak/teamspeak-recovery.service deploy-target:/tmp/
+          ssh deploy-target "sudo systemctl disable --now teamspeak-update.timer teamspeak-update.service >/dev/null 2>&1 || true; sudo rm -f /etc/systemd/system/teamspeak-update.timer /etc/systemd/system/teamspeak-update.service; sudo mv /tmp/teamspeak-recovery.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable teamspeak-recovery.service && sudo systemctl restart teamspeak-recovery.service"
 
       - name: Run database migrations if changed
         if: needs.check-changes.outputs.migrations == 'true'

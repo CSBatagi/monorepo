@@ -1,14 +1,17 @@
 [Unit]
-Description=Update TeamSpeak 6 server container when a newer image is available
+Description=Reactive recovery watcher for TeamSpeak 6 server license expiry
 After=docker.service network-online.target
 Wants=network-online.target
 
 [Service]
-Type=oneshot
+Type=simple
 User=clawd
 Group=clawd
 WorkingDirectory=/srv/csbatagi
-ExecStart=/srv/csbatagi/ops/teamspeak/update-teamspeak.sh
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/srv/csbatagi/ops/teamspeak/watch-teamspeak.py
+Restart=always
+RestartSec=5
 StandardOutput=journal
 StandardError=journal
 Nice=10
