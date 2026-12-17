@@ -3,12 +3,14 @@
 
 Watches Docker events for the teamspeak-server container and triggers
 update-teamspeak.sh whenever the server exits because its beta default
-license expired. Rate-limits pulls if Docker Hub still serves the expired image.
+license expired. Rate-limits pulls if Docker Hub still serves the expired image,
+and schedules a retry at the cooldown deadline even if no new die event arrives.
 """
 import datetime
 import json
 import os
 import re
+import select
 import subprocess
 import sys
 import time
@@ -91,24 +93,60 @@ def attempt_recovery(last_failed_pull: float) -> tuple[float, int]:
     return time.monotonic(), ignore_before_ns
 
 
-def check_initial_state() -> tuple[float, int]:
+def check_container_state(
+    last_failed_pull: float, ignore_before_ns: int
+) -> tuple[float, int]:
     info = inspect_container()
     if not info:
-        return 0.0, 0
+        return 0.0, ignore_before_ns
     state = info.get("State", {})
     is_healthy = bool(state.get("Running")) and not bool(state.get("Restarting"))
     if is_healthy:
-        return 0.0, 0
+        return 0.0, ignore_before_ns
     exit_code = str(state.get("ExitCode") or 0)
     if exit_code not in IGNORED_EXIT_CODES and recent_logs_show_license_expiry():
-        log("Container is already failing with license expiry at watcher startup.")
-        return attempt_recovery(0.0)
-    return 0.0, 0
+        log("Container is in license-expiry failure state; checking recovery...")
+        return attempt_recovery(last_failed_pull)
+    return 0.0, ignore_before_ns
+
+
+def handle_event_line(
+    line: str, last_failed_pull: float, ignore_before_ns: int
+) -> tuple[float, int]:
+    line = line.strip()
+    if not line:
+        return last_failed_pull, ignore_before_ns
+    try:
+        event = json.loads(line)
+    except json.JSONDecodeError:
+        return last_failed_pull, ignore_before_ns
+
+    ts_ns = event_timestamp_ns(event)
+    if ts_ns <= ignore_before_ns:
+        return last_failed_pull, ignore_before_ns
+
+    attrs = event.get("Actor", {}).get("Attributes", {})
+    exit_code = str(attrs.get("exitCode", "0"))
+    if exit_code in IGNORED_EXIT_CODES:
+        return last_failed_pull, ignore_before_ns
+
+    event_sec = ts_ns / 1_000_000_000
+    if recent_logs_show_license_expiry(since_epoch_sec=event_sec - 15.0):
+        log(f"Detected license expiry exit (exitCode={exit_code}).")
+        return attempt_recovery(last_failed_pull)
+
+    return last_failed_pull, ignore_before_ns
+
+
+def cooldown_timeout(last_failed_pull: float) -> float | None:
+    if last_failed_pull <= 0:
+        return None
+    return max(0.0, COOLDOWN_SECONDS - (time.monotonic() - last_failed_pull))
 
 
 def main() -> int:
     log(f"Starting reactive TeamSpeak watcher for '{CONTAINER_NAME}'...")
-    last_failed_pull, ignore_before_ns = check_initial_state()
+    last_failed_pull, ignore_before_ns = check_container_state(0.0, 0)
 
     while True:
         proc = subprocess.Popen(
@@ -124,38 +162,42 @@ def main() -> int:
             ],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            text=True,
-            bufsize=1,
+            bufsize=0,
         )
         assert proc.stdout is not None
-        for line in proc.stdout:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                event = json.loads(line)
-            except json.JSONDecodeError:
+        fd = proc.stdout.fileno()
+        buf = bytearray()
+
+        while True:
+            timeout = cooldown_timeout(last_failed_pull)
+            ready, _, _ = select.select([fd], [], [], timeout)
+            if not ready:
+                last_failed_pull, ignore_before_ns = check_container_state(
+                    last_failed_pull, ignore_before_ns
+                )
                 continue
 
-            ts_ns = event_timestamp_ns(event)
-            if ts_ns <= ignore_before_ns:
-                continue
-
-            attrs = event.get("Actor", {}).get("Attributes", {})
-            exit_code = str(attrs.get("exitCode", "0"))
-            if exit_code in IGNORED_EXIT_CODES:
-                continue
-
-            event_sec = ts_ns / 1_000_000_000
-            if recent_logs_show_license_expiry(since_epoch_sec=event_sec - 15.0):
-                log(f"Detected license expiry exit (exitCode={exit_code}).")
-                last_failed_pull, ignore_before_ns = attempt_recovery(last_failed_pull)
+            chunk = os.read(fd, 4096)
+            if not chunk:
+                break
+            buf.extend(chunk)
+            while True:
+                newline_idx = buf.find(b"\n")
+                if newline_idx < 0:
+                    break
+                raw_line = bytes(buf[:newline_idx]).decode("utf-8", errors="replace")
+                del buf[: newline_idx + 1]
+                last_failed_pull, ignore_before_ns = handle_event_line(
+                    raw_line, last_failed_pull, ignore_before_ns
+                )
 
         rc = proc.wait()
-        err = proc.stderr.read().strip() if proc.stderr else ""
+        err = proc.stderr.read().decode("utf-8", errors="replace").strip() if proc.stderr else ""
         log(f"docker events stream ended (rc={rc}: {err}); reconnecting in 5s...")
         time.sleep(5)
-        last_failed_pull, ignore_before_ns = check_initial_state()
+        last_failed_pull, ignore_before_ns = check_container_state(
+            last_failed_pull, ignore_before_ns
+        )
 
 
 if __name__ == "__main__":
