@@ -1,4 +1,4 @@
-/* Batak Mundial — page tokens follow the club palette when present
+/* Cup seasons (Batak Mundial, Kaptan-ı Batak) — page tokens follow the club palette when present
    (modern design), otherwise classic light/dark fallbacks. The draw stage uses
    a fixed night-studio palette in every interface. */
 
@@ -45,6 +45,14 @@
     radial-gradient(ellipse at 10% 110%, rgba(31, 138, 112, 0.45), transparent 60%),
     linear-gradient(135deg, #0b1f1a 0%, #0e2a3a 55%, #10192b 100%);
   border: 1px solid rgba(242, 189, 75, 0.25);
+}
+
+/* Kaptan-ı Batak: open sea instead of the Mundial pitch. */
+.root[data-season='kaptan-i-batak'] .hero {
+  background:
+    radial-gradient(ellipse at 88% 15%, rgba(242, 189, 75, 0.3), transparent 50%),
+    radial-gradient(ellipse at 15% 120%, rgba(14, 116, 144, 0.6), transparent 60%),
+    linear-gradient(135deg, #071521 0%, #0b2b44 55%, #0a1a30 100%);
 }
 
 .hero::after {

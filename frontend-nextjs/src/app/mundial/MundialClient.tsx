@@ -12,6 +12,7 @@ import {
   computeSuperligaStandings,
   displayNameForSteamId,
   DEFAULT_SUPERLIGA_SCORING,
+  describeCaptainBonus,
   type SuperligaConfig,
   type SuperligaManualNightsByDate,
   type SuperligaMapOverridesByDate,
@@ -31,6 +32,7 @@ import {
   type MundialGroupTable,
   type MundialLiveData,
 } from '@/lib/mundial';
+import type { CupSeason } from '@/lib/cupSeasons';
 import {
   CaptainAssignmentPanel,
   ManualNightPanel,
@@ -140,7 +142,7 @@ function GroupTable({
                               <div key={entry.date} className="flex flex-wrap items-center gap-2 text-xs">
                                 <span className="font-mono">{entry.date}</span>
                                 <NightMapsDetail entry={entry} />
-                                {entry.isCaptain && <span>Kaptan +{entry.captainBonus}</span>}
+                                {entry.isCaptain && <span>Kaptan{entry.captainResult ? ` (${CAPTAIN_RESULT_LABELS[entry.captainResult]})` : ''} +{entry.captainBonus}</span>}
                                 <b className="ml-auto font-mono">{entry.points}</b>
                               </div>
                             ))}
@@ -159,7 +161,7 @@ function GroupTable({
   );
 }
 
-function FormatPanel({ config, nameOf }: { config: MundialConfig; nameOf: (id: string) => string }) {
+function FormatPanel({ season, config, nameOf }: { season: CupSeason; config: MundialConfig; nameOf: (id: string) => string }) {
   const s = config.scoring || DEFAULT_SUPERLIGA_SCORING;
   const groupCount = config.groupCount || 4;
   return (
@@ -167,7 +169,7 @@ function FormatPanel({ config, nameOf }: { config: MundialConfig; nameOf: (id: s
       <div className={styles.panel}>
         <div className={styles.panelTitle}><Trophy className="h-5 w-5" />Format</div>
         <ul className={styles.formatList}>
-          <li>Superliga&apos;nın sezon sonu sıralamasına göre <b>{config.pots.length} torba</b> oluşturuldu: 1-4 → 1. torba, 5-8 → 2. torba …</li>
+          <li><b>{config.pots.length} torba.</b> {season.potsNote}</li>
           <li>Kurayla <b>{groupCount} gruba</b> ayrılıyoruz; her grupta her torbadan <b>en fazla bir</b> oyuncu var (Dünya Kupası eleme grubu usulü).</li>
           <li><b>Düşme/çıkma yok.</b> Bu sezonu &quot;altta kalan alt ligden başlar&quot; diye oynamadık.</li>
           <li>Grup aşaması <b>{config.groupStageLength || 15} gece</b> sürer. Maçlar her zamanki gibi karışık takımlarla oynanır; sıralama grup içinde yapılır.</li>
@@ -185,10 +187,17 @@ function FormatPanel({ config, nameOf }: { config: MundialConfig; nameOf: (id: s
         </div>
       </div>
       <div className={styles.panel}>
-        <div className={styles.panelTitle}>Puanlama (Superliga ile aynı)</div>
+        <div className={styles.panelTitle}>{season.scoringTitle}</div>
         <ul className={styles.formatList}>
           <li>Kazanılan her haritadan <b>{s.winPoints} puan + averaj</b> (skor farkı).</li>
-          <li>Kaptanlar kaptanlık yaptıkları her gece için <b>+{s.captainBonus} puan</b> alır.</li>
+          {typeof s.captainBonus === 'number' ? (
+            <li>Kaptanlar kaptanlık yaptıkları her gece için <b>{describeCaptainBonus(s)} puan</b> alır.</li>
+          ) : (
+            <li>
+              Kaptanlık bonusu gecenin sonucuna göre: geceyi kazanan kaptan <b>+{s.captainBonus.win}</b>, kaybeden kaptan <b>+{s.captainBonus.loss}</b>,
+              beraberlikte ikisi de <b>+{s.captainBonus.draw}</b> puan. Geceyi daha çok harita kazanan takım kazanır; 1-1 berabere sayılır, averaja bakılmaz.
+            </li>
+          )}
           <li>Uzatmaya giden haritada kaybeden takım her uzatma serisi için <b>+{s.overtimeConsolationPerSeries}</b> teselli puanı alır (en fazla {s.maxOvertimeConsolationSeries} seri).</li>
           <li>Sıralama <b>gece başına ortalama puana</b> göre; eşitlikte kazanılan harita sayısı.</li>
           <li>Bir gecenin sayılması için <b>her iki takıma da kaptan atanmış</b> olmalı.</li>
@@ -209,11 +218,15 @@ function FormatPanel({ config, nameOf }: { config: MundialConfig; nameOf: (id: s
   );
 }
 
+const CAPTAIN_RESULT_LABELS = { win: 'kazandı', draw: 'berabere', loss: 'kaybetti' } as const;
+
 export default function MundialClient({
+  season,
   sonmacByDate: initialSonmacByDate,
   players,
   config: rawConfig,
 }: {
+  season: CupSeason;
   sonmacByDate: SonmacByDate;
   players: unknown;
   config: MundialConfig | null;
@@ -222,8 +235,9 @@ export default function MundialClient({
   const config = rawConfig && Array.isArray(rawConfig.pots) ? rawConfig : DEFAULT_CONFIG;
   const scoring = config.scoring || DEFAULT_SUPERLIGA_SCORING;
   const seasonStart = config.seasonStart || null;
+  const seasonEnd = config.seasonEnd || null;
   const groupStageLength = config.groupStageLength && config.groupStageLength > 0 ? config.groupStageLength : 15;
-  const leagueName = config.name || 'Batak Mundial';
+  const leagueName = season.name;
 
   const [sonmacByDate, setSonmacByDate] = useState<SonmacByDate>(initialSonmacByDate || {});
   useEffect(() => { setSonmacByDate(initialSonmacByDate || {}); }, [initialSonmacByDate]);
@@ -248,7 +262,7 @@ export default function MundialClient({
 
   // ── Live data ──
   const { data: mundialData, loading: mundialLoading, refetch: refetchMundial } = useLivePolling<MundialLiveData>({
-    url: '/api/live/mundial',
+    url: `/api/live/${season.slug}`,
     intervalMs: 2000,
     initialData: { draw: null, knockout: {} },
   });
@@ -276,12 +290,12 @@ export default function MundialClient({
   useEffect(() => {
     if (!user) { setCanOperate(false); return; }
     let cancelled = false;
-    fetch('/api/mundial/operator', { cache: 'no-store' })
+    fetch(`/api/${season.slug}/operator`, { cache: 'no-store' })
       .then((r) => r.json())
       .then((d) => { if (!cancelled) setCanOperate(d?.canOperate === true); })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [user]);
+  }, [user, season.slug]);
 
   // ── Tabs ──
   const [tab, setTab] = useState<TabKey | null>(null);
@@ -323,8 +337,8 @@ export default function MundialClient({
   const leagueConfig: SuperligaConfig = useMemo(() => ({
     version: 1,
     scoring,
-    leagues: [{ id: 'mundial', name: leagueName, players: participants }],
-  }), [scoring, leagueName, participants]);
+    leagues: [{ id: season.slug, name: leagueName, players: participants }],
+  }), [scoring, season.slug, leagueName, participants]);
 
   const standingsFor = useCallback((upToNight: number) => computeSuperligaStandings({
     config: leagueConfig,
@@ -333,17 +347,18 @@ export default function MundialClient({
     mapOverrides,
     manualNights,
     seasonStart,
+    seasonEnd,
     playersIndex,
     upToNight,
-  }), [leagueConfig, sonmacByDate, captainsByDate, mapOverrides, manualNights, seasonStart, playersIndex]);
+  }), [leagueConfig, sonmacByDate, captainsByDate, mapOverrides, manualNights, seasonStart, seasonEnd, playersIndex]);
 
   // Grup aşaması groupStageLength gece ile sınırlıdır; sonraki geceler (eleme) sayılmaz.
   const groupStage = useMemo(() => standingsFor(groupStageLength), [standingsFor, groupStageLength]);
   const playedNights = groupStage.datesIncluded.length;
   const matchNights = useMemo(() => buildMundialMatchNights({
-    sonmacByDate, captainsByDate, mapOverrides, manualNights, seasonStart,
+    sonmacByDate, captainsByDate, mapOverrides, manualNights, seasonStart, seasonEnd,
     datesIncluded: groupStage.datesIncluded,
-  }), [sonmacByDate, captainsByDate, mapOverrides, manualNights, seasonStart, groupStage.datesIncluded]);
+  }), [sonmacByDate, captainsByDate, mapOverrides, manualNights, seasonStart, seasonEnd, groupStage.datesIncluded]);
   const groupStageComplete = playedNights >= groupStageLength;
 
   const [selectedNight, setSelectedNight] = useState<number | null>(null);
@@ -376,7 +391,7 @@ export default function MundialClient({
   const [expanded, setExpanded] = useState<string | null>(null);
 
   // ── Admin date pools ──
-  const inSeason = useCallback((d: string) => !seasonStart || d >= seasonStart, [seasonStart]);
+  const inSeason = useCallback((d: string) => (!seasonStart || d >= seasonStart) && (!seasonEnd || d <= seasonEnd), [seasonStart, seasonEnd]);
   const demoDates = useMemo(() => sortDatesDesc(Object.keys(sonmacByDate || {}).filter(inSeason)), [sonmacByDate, inSeason]);
   const availableDates = useMemo(() => {
     const set = new Set<string>([...Object.keys(sonmacByDate || {}), ...Object.keys(manualNights || {})]);
@@ -397,20 +412,18 @@ export default function MundialClient({
   const participantCount = liveDraw ? liveDraw.pots.reduce((n, p) => n + p.players.length, 0) : config.pots.reduce((n, p) => n + p.players.length, 0) - (config.tentative?.length || 0);
 
   return (
-    <div className={styles.root}>
+    <div className={styles.root} data-season={season.slug}>
       <section className={styles.hero}>
-        <div className={styles.heroKicker}>YENİ SEZON · SUPERLIGA&apos;NIN DEVAMI</div>
+        <div className={styles.heroKicker}>{season.heroKicker}</div>
         <div className={styles.heroTitle}>Kura · Gruplar · Kupa</div>
-        <p className={styles.heroText}>
-          Torbalar, kura, 5&apos;er kişilik gruplar. Her grupta katılım koşullarını sağlayan en üst sıradaki iki oyuncu çeyrek finale kalır.
-          Düşme yok, puanlama Superliga ile aynı.
-        </p>
+        <p className={styles.heroText}>{season.heroText}</p>
         <div className={styles.heroFacts}>
           <span className={`${styles.heroFact} ${status.live ? styles.statusLive : ''}`}>
             {status.live && <span className={styles.liveDot} />}{status.text}
           </span>
-          <span className={styles.heroFact}>{participantCount}{liveDraw ? '' : '+'} oyuncu</span>
+          <span className={styles.heroFact}>{participantCount}{!liveDraw && config.tentative?.length ? '+' : ''} oyuncu</span>
           <span className={styles.heroFact}>{config.pots.length} torba · {config.groupCount || 4} grup</span>
+          {typeof scoring.captainBonus !== 'number' && <span className={styles.heroFact}>Kaptan: {describeCaptainBonus(scoring)}</span>}
           {seasonStart && <span className={styles.heroFact}>Başlangıç: {seasonStart}</span>}
         </div>
       </section>
@@ -446,6 +459,7 @@ export default function MundialClient({
 
       {tab === 'kura' && (
         <MundialDraw
+          season={season}
           config={config}
           draw={liveDraw}
           nameOf={nameOf}
@@ -511,6 +525,7 @@ export default function MundialClient({
           </div>
         ) : (
           <MundialBracket
+            season={season}
             matches={bracket.matches}
             championSteamId={bracket.championSteamId}
             nameOf={nameOf}
@@ -522,7 +537,7 @@ export default function MundialClient({
         )
       )}
 
-      {tab === 'format' && <FormatPanel config={config} nameOf={nameOf} />}
+      {tab === 'format' && <FormatPanel season={season} config={config} nameOf={nameOf} />}
 
       {tab === 'maclar' && (
         <MundialMatches
@@ -564,6 +579,7 @@ export default function MundialClient({
           scoring={scoring}
           poolSteamIds={participants}
           seasonStart={seasonStart}
+          seasonEnd={seasonEnd}
           sonmacByDate={sonmacByDate}
           manualNights={manualNights}
           captainsByDate={captainsByDate}

@@ -14,6 +14,7 @@ import {
   type MundialConfig,
   type MundialDraw as MundialDrawData,
 } from '@/lib/mundial';
+import type { CupSeason } from '@/lib/cupSeasons';
 import { getErrorMessage } from '@/components/superliga/SuperligaPanels';
 import styles from './mundial.module.css';
 
@@ -249,6 +250,7 @@ function NextBallButton({
 }
 
 export default function MundialDraw({
+  season,
   config,
   draw,
   nameOf,
@@ -256,6 +258,7 @@ export default function MundialDraw({
   canOperate,
   onChanged,
 }: {
+  season: CupSeason;
   config: MundialConfig;
   draw: MundialDrawData | null;
   nameOf: (steamId: string) => string;
@@ -328,7 +331,7 @@ export default function MundialDraw({
     if (!draw || !liveCanAdvance) return;
     setBusy(true);
     try {
-      await advanceMundialDraw(drawRevealCount(draw));
+      await advanceMundialDraw(season.slug, drawRevealCount(draw));
       await onChanged();
     } catch (e: unknown) {
       setMessage(getErrorMessage(e));
@@ -368,7 +371,7 @@ export default function MundialDraw({
     if (!ok) return;
     setBusy(true);
     try {
-      await startMundialDraw({ pots: drawPots, groupCount });
+      await startMundialDraw(season.slug, { pots: drawPots, groupCount });
       setRehearsal(null);
       await onChanged();
     } catch (e: unknown) {
@@ -383,7 +386,7 @@ export default function MundialDraw({
     if (!window.confirm('Kura ve girilmiş tüm eleme sonuçları silinecek. Emin misin?')) return;
     setBusy(true);
     try {
-      await resetMundialDraw();
+      await resetMundialDraw(season.slug);
       await onChanged();
       setMessage('Kura sıfırlandı.');
     } catch (e: unknown) {
@@ -401,10 +404,11 @@ export default function MundialDraw({
   };
 
   const startedAt = draw ? new Date(draw.createdAt).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+  const seasonTitle = season.name.toLocaleUpperCase('tr');
   const stageLabel = rehearsal
     ? 'PROVA KURA · KAYDEDİLMEZ, SADECE SENDE'
     : replayCursor !== null ? 'TEKRAR · KURA TÖRENİ'
-      : complete ? 'BATAK MUNDIAL · KURA SONUCU' : '● CANLI · BATAK MUNDIAL KURA TÖRENİ';
+      : complete ? `${seasonTitle} · KURA SONUCU` : `● CANLI · ${seasonTitle} KURA TÖRENİ`;
 
   let controls: ReactNode = null;
   if (source && !complete && (rehearsal || liveCanAdvance)) {
@@ -464,7 +468,7 @@ export default function MundialDraw({
         <div className={styles.panel}>
           <div className={styles.panelTitle}><Dices className="h-5 w-5" />Kura Çekimi</div>
           <p className={styles.muted}>
-            Torbalar Superliga sezon sonu sıralamasına göre oluşturuldu (1-4 → 1. torba, 5-8 → 2. torba …).
+            {season.potsNote}{' '}
             Tören başlayınca toplar tek tek açılır: önce torbadan bir oyuncu, sonra o oyuncunun grubu
             (o torbadan henüz oyuncu almamış gruplar arasından). Böylece her grupta her torbadan en fazla
             bir kişi olur. Her top, düğmeye basıldığı anda sunucuda çekilir; sayfayı açık tutan herkes

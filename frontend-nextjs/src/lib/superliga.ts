@@ -8,7 +8,8 @@
  *   - Kazanan takımın her oyuncusu: 15 puan + averaj (skor farkı)
  *   - Uzatmaya giden haritalarda KAYBEDEN takım: her uzatma serisi için +5
  *     teselli puanı (en fazla 3 seri = 15 puan).
- *   - Kaptanlar, kaptanlık yaptıkları her gece için +5 ekstra puan alır.
+ *   - Kaptanlar, kaptanlık yaptıkları her gece için ekstra puan alır: sabit
+ *     (+5) ya da gecenin sonucuna göre (bkz. CaptainBonus).
  *
  * Bir gecenin lig hesabına girmesi için o gece her iki takıma da kaptan
  * atanmış olmalıdır. Kaptanı işlenmemiş geceler sıralamaya dahil edilmez.
@@ -35,6 +36,11 @@ export { buildPlayersIndex, displayNameForSteamId, deriveTeamsForDate, deriveMai
 
 // ── Config types ──────────────────────────────────────────────────────────────
 
+export type CaptainNightResult = 'win' | 'draw' | 'loss';
+
+/** Gece başına kaptan bonusu: sabit bir sayı ya da gecenin sonucuna göre değişen puan. */
+export type CaptainBonus = number | Record<CaptainNightResult, number>;
+
 export type SuperligaConfig = {
   version: number;
   seasonStart?: string;
@@ -43,7 +49,7 @@ export type SuperligaConfig = {
   seasonLength?: number;
   scoring: {
     winPoints: number;
-    captainBonus: number;
+    captainBonus: CaptainBonus;
     overtimeConsolationPerSeries: number;
     maxOvertimeConsolationSeries: number;
     regulationRounds: number;
@@ -176,6 +182,8 @@ export type SuperligaNightEntry = {
   date: string;
   isCaptain: boolean;
   captainBonus: number;
+  /** Yalnızca bonus gecenin sonucuna bağlıysa dolu. */
+  captainResult?: CaptainNightResult;
   mapPoints: number;     // haritalardan toplanan puan
   points: number;        // mapPoints + captainBonus
   maps: SuperligaMapResult[];
@@ -290,6 +298,48 @@ export function getSuperligaMatchResults(
     });
   }
   return { eligibleNight: mainNames.size > 0 || (!!teams && overrides.length > 0) || !!manual?.maps?.length, maps };
+}
+
+// ── Kaptan bonusu ───────────────────────────────────────────────────────────────
+
+/**
+ * Gecenin kaptan açısından sonucu: sayılan haritalarda kaptanın takımı daha çok
+ * harita kazandıysa 'win', daha az kazandıysa 'loss', eşitse 'draw'. Averaja
+ * bakılmaz. Takımlar haritadan haritaya yer değiştirebildiği için taraf önce
+ * kadrodan (kaptanın kendisi, yoksa rakip kaptan), sonra takım adından bulunur.
+ */
+export function getCaptainNightResult(
+  maps: SuperligaMatchResult[],
+  captain: { steamId: string; teamName?: string },
+  opponent?: { steamId: string } | null,
+): CaptainNightResult {
+  let balance = 0;
+  for (const map of maps) {
+    if (map.excludedReason) continue;
+    const { steamId, teamName } = captain;
+    let onTeam1: boolean;
+    if (map.team1Ids.includes(steamId)) onTeam1 = true;
+    else if (map.team2Ids.includes(steamId)) onTeam1 = false;
+    else if (opponent && map.team2Ids.includes(opponent.steamId)) onTeam1 = true;
+    else if (opponent && map.team1Ids.includes(opponent.steamId)) onTeam1 = false;
+    else if (teamName && teamName === map.team1Name) onTeam1 = true;
+    else if (teamName && teamName === map.team2Name) onTeam1 = false;
+    else continue;
+    balance += (map.team1Score > map.team2Score) === onTeam1 ? 1 : -1;
+  }
+  return balance > 0 ? 'win' : balance < 0 ? 'loss' : 'draw';
+}
+
+export function captainBonusFor(bonus: CaptainBonus, result: CaptainNightResult): number {
+  return typeof bonus === 'number' ? bonus : bonus[result];
+}
+
+/** Kısa metin: "+5" ya da "kazanan +25, kaybeden +15, berabere +20". */
+export function describeCaptainBonus(scoring: SuperligaConfig['scoring']): string {
+  const bonus = scoring.captainBonus;
+  return typeof bonus === 'number'
+    ? `+${bonus}`
+    : `kazanan +${bonus.win}, kaybeden +${bonus.loss}, berabere +${bonus.draw}`;
 }
 
 // ── Main standings computation ──────────────────────────────────────────────────
@@ -414,8 +464,15 @@ export function computeSuperligaStandings(params: {
     }
   }
 
+  const captainResults = new Map<string, CaptainNightResult>(); // `${date}:${steamId}`
   for (const date of datesIncluded) {
-    for (const map of getSuperligaMatchResults(sonmacByDate, mapOverrides, manualNights, date).maps) {
+    const { maps: nightMaps } = getSuperligaMatchResults(sonmacByDate, mapOverrides, manualNights, date);
+    if (typeof scoring.captainBonus !== 'number') {
+      const { team1, team2 } = captainsByDate?.[date] || {};
+      if (team1) captainResults.set(`${date}:${team1.steamId}`, getCaptainNightResult(nightMaps, team1, team2));
+      if (team2) captainResults.set(`${date}:${team2.steamId}`, getCaptainNightResult(nightMaps, team2, team1));
+    }
+    for (const map of nightMaps) {
       if (map.excludedReason) continue;
       awardMap(date, map.mapName, map.team1Ids, map.team2Ids, map.team1Score, map.team2Score, map.source !== 'demo');
     }
@@ -438,14 +495,15 @@ export function computeSuperligaStandings(params: {
       const maps = byDate!.get(date)!;
       const mapPoints = maps.reduce((sum, mp) => sum + mp.points, 0);
       const isCaptain = captainDates.has(date);
-      const captainBonus = isCaptain ? scoring.captainBonus : 0;
+      const captainResult = isCaptain ? captainResults.get(`${date}:${steamId}`) : undefined;
+      const captainBonus = isCaptain ? captainBonusFor(scoring.captainBonus, captainResult || 'draw') : 0;
       const points = mapPoints + captainBonus;
 
       mapsPlayed += maps.length;
       mapsWon += maps.filter((mp) => mp.won).length;
       totalPoints += points;
 
-      nightBreakdown.push({ date, isCaptain, captainBonus, mapPoints, points, maps });
+      nightBreakdown.push({ date, isCaptain, captainBonus, captainResult, mapPoints, points, maps });
     }
 
     nightBreakdown.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));

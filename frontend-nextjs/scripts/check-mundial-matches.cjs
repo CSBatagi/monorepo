@@ -169,3 +169,106 @@ test('public panel renders scores, sources, captains and reasons, and guards loa
   assert.ok(!failed.includes('harita sayıldı'));
   assert.ok(renderToStaticMarkup(React.createElement(Matches, { ...props, nights: [] })).includes('henüz maç kaydı yok'));
 });
+
+// ── Kaptan-ı Batak: captain bonus depends on the night's result ──────────────
+const kaptanConfig = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../public/data/kaptan_i_batak_config.json'), 'utf8'));
+const mundialConfig = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../public/data/mundial_config.json'), 'utf8'));
+
+function captainNight(maps, extra = {}) {
+  const params = fixture();
+  return scoring.computeSuperligaStandings({
+    ...params,
+    config: { ...params.config, scoring: kaptanConfig.scoring },
+    sonmacByDate: { '2026-10-01': { maps } },
+    captainsByDate: { '2026-10-01': captains },
+    mapOverrides: {}, manualNights: {}, upToNight: undefined, ...extra,
+  }).league.standings;
+}
+const nightOf = (rows, id) => rows.find(p => p.steamId === id).nightBreakdown[0];
+
+test('captains earn +25 for winning the night, +15 for losing and +20 each for a draw', () => {
+  const swept = captainNight({ de_dust2: map(), de_mirage: map(13, 5) });
+  assert.deepEqual([nightOf(swept, '1').captainResult, nightOf(swept, '1').captainBonus], ['win', 25]);
+  assert.deepEqual([nightOf(swept, '2').captainResult, nightOf(swept, '2').captainBonus], ['loss', 15]);
+  assert.equal(nightOf(swept, '1').points, 21 + 23 + 25);
+  assert.equal(nightOf(swept, '2').points, 15);
+
+  // One map each is a draw, however lopsided the scores.
+  const split = captainNight({ de_dust2: map(13, 0), de_mirage: map(11, 13) });
+  assert.deepEqual(['1', '2'].map(id => [nightOf(split, id).captainResult, nightOf(split, id).captainBonus]), [['draw', 20], ['draw', 20]]);
+
+  const decider = captainNight({ de_dust2: map(), de_mirage: map(5, 13), de_nuke: map(10, 13) });
+  assert.deepEqual(['1', '2'].map(id => nightOf(decider, id).captainBonus), [15, 25]);
+});
+
+test('the captain result follows the captain\'s team when sides swap or the captain sits a map out', () => {
+  const swapped = {
+    team1: { name: 'Bravo', score: 4, players: [{ steam_id: '2' }] },
+    team2: { name: 'Alpha', score: 13, players: [{ steam_id: '1' }] },
+  };
+  const rows = captainNight({ de_dust2: map(), de_mirage: swapped });
+  assert.deepEqual(['1', '2'].map(id => nightOf(rows, id).captainResult), ['win', 'loss']);
+
+  // Captain 1 missed the second map (player 3 stood in): Alpha still lost it, so the night is a draw.
+  const standIn = captainNight({ de_dust2: map(), de_mirage: map(8, 13, 'Alpha', 'Bravo', '3') });
+  assert.deepEqual(['1', '2'].map(id => nightOf(standIn, id).captainResult), ['draw', 'draw']);
+});
+
+test('casual third maps do not decide the captain bonus; added maps and manual nights do', () => {
+  const casual = captainNight({ de_dust2: map(), de_mirage: map(5, 13), de_nuke: map(13, 4, 'Charlie', 'Delta') });
+  assert.equal(nightOf(casual, '1').captainResult, 'draw');
+
+  const added = captainNight({ de_dust2: map() }, {
+    mapOverrides: { '2026-10-01': [{ mapName: 'de_inferno', team1Name: 'Bravo', team2Name: 'Alpha', team1Score: 13, team2Score: 10 }] },
+  });
+  assert.deepEqual(['1', '2'].map(id => nightOf(added, id).captainResult), ['draw', 'draw']);
+
+  const manual = captainNight({}, {
+    sonmacByDate: {},
+    manualNights: { '2026-10-01': { team1Players: [{ steamId: '1' }], team2Players: [{ steamId: '2' }], maps: [{ mapName: 'de_anubis', team1Score: 14, team2Score: 16 }] } },
+  });
+  assert.deepEqual(['1', '2'].map(id => nightOf(manual, id).captainBonus), [15, 25]);
+});
+
+test('Mundial and Superliga keep the flat +5 captain bonus', () => {
+  const params = fixture();
+  params.config = { ...params.config, scoring: mundialConfig.scoring };
+  const rows = scoring.computeSuperligaStandings(params).league.standings;
+  for (const id of ['1', '2']) for (const night of rows.find(p => p.steamId === id).nightBreakdown) {
+    assert.equal(night.captainBonus, 5);
+    assert.equal(night.captainResult, undefined);
+  }
+  assert.equal(scoring.describeCaptainBonus(mundialConfig.scoring), '+5');
+  assert.equal(scoring.describeCaptainBonus(kaptanConfig.scoring), 'kazanan +25, kaybeden +15, berabere +20');
+});
+
+test('season configs do not overlap and the new pots cover 20 distinct known players', () => {
+  assert.ok(mundialConfig.seasonEnd < kaptanConfig.seasonStart);
+  assert.deepEqual(kaptanConfig.pots.map(p => p.players.length), [4, 4, 4, 4, 4]);
+  const ids = kaptanConfig.pots.flatMap(p => p.players);
+  assert.equal(new Set(ids).size, 20);
+  assert.deepEqual([...ids].sort(), mundialConfig.pots.flatMap(p => p.players).sort());
+  assert.deepEqual(ids.map(id => kaptanConfig.notes[id]), [
+    'eskisigibi', 'Malawhur', 'daE', 'Cago', 'bobinaj', 'MeDoKa', 'darbe', 'wormik', 'sedo', 'HiLLbili', 'Titus', 'Uncle Iroh',
+    'regarnur', 'ekl1ps', 'Nerull', 'AfterFart', 'Mustasem', 'mersido', 'Cavid-20', 'bekenbaver',
+  ]);
+  const known = new Map(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../public/data/players.json'), 'utf8')).map(p => [String(p.steam_id || p.steamId), p.name]));
+  for (const id of ids) assert.ok(known.has(id), id);
+  // Same note for the same Steam ID in both seasons.
+  for (const id of ids) assert.equal(kaptanConfig.notes[id], mundialConfig.notes[id]);
+});
+
+test('an archived season ignores nights after its last date', () => {
+  const params = fixture();
+  assert.deepEqual(scoring.computeSuperligaStandings({ ...params, upToNight: undefined, seasonEnd: '2026-10-03' }).datesIncluded, ['2026-10-01', '2026-10-03']);
+  const nights = mundial.buildMundialMatchNights({ ...params, seasonEnd: '2026-10-03', datesIncluded: [] });
+  assert.equal(nights[0].date, '2026-10-03');
+});
+
+test('public panel shows what each captain earned that night', () => {
+  const params = { ...fixture(), sonmacByDate: { '2026-10-01': { maps: { de_dust2: map(), de_mirage: map(13, 5) } } }, mapOverrides: {}, manualNights: {} };
+  params.captainsByDate = { '2026-10-01': captains };
+  const html = renderToStaticMarkup(React.createElement(Matches, { nights: audit(params), scoring: kaptanConfig.scoring, groupStageLength: 15, nameOf: id => id, loading: false, error: false, onRetry() {} }));
+  assert.ok(html.includes('Geceyi kazandı · +25'));
+  assert.ok(html.includes('Geceyi kaybetti · +15'));
+});

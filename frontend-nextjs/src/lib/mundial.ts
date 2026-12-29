@@ -1,9 +1,11 @@
 /**
- * Batak Mundial – torbalı kura + grup aşaması + 8 kişilik eleme tablosu.
+ * Kupa formatı – torbalı kura + grup aşaması + 8 kişilik eleme tablosu.
+ * Batak Mundial ve Kaptan-ı Batak sezonları bu dosyayı paylaşır
+ * (sezon listesi: cupSeasons.ts).
  *
- * - Torbalar bir önceki sezonun (Superliga) sıralamasına göre oluşturulur.
+ * - Torbalar bir önceki sezonun sıralamasına göre oluşturulur.
  * - Kura: her gruba her torbadan en fazla bir oyuncu (Dünya Kupası eleme grubu usulü).
- * - Grup aşaması: puanlama birebir Superliga ile aynıdır (bkz. superliga.ts);
+ * - Grup aşaması: puanlama superliga.ts'dedir, kaptan bonusu sezon ayarından gelir;
  *   sıralama grup içinde yapılır. Düşme/çıkma yoktur.
  * - Her grupta katılım koşullarını sağlayan ilk iki oyuncu çeyrek finale kalır.
  */
@@ -17,15 +19,16 @@ export function buildMundialMatchNights(params: {
   mapOverrides: SuperligaMapOverridesByDate | null;
   manualNights: SuperligaManualNightsByDate | null;
   seasonStart: string | null;
+  seasonEnd?: string | null;
   datesIncluded: string[];
 }) {
-  const { sonmacByDate, captainsByDate, mapOverrides, manualNights, seasonStart, datesIncluded } = params;
+  const { sonmacByDate, captainsByDate, mapOverrides, manualNights, seasonStart, seasonEnd, datesIncluded } = params;
   const dates = new Set([
     ...Object.keys(sonmacByDate), ...Object.keys(captainsByDate || {}),
     ...Object.keys(mapOverrides || {}), ...Object.keys(manualNights || {}),
   ]);
   const nightNumbers = new Map(datesIncluded.map((date, i) => [date, i + 1]));
-  return [...dates].filter((date) => !seasonStart || date >= seasonStart).sort().reverse().map((date) => {
+  return [...dates].filter((date) => (!seasonStart || date >= seasonStart) && (!seasonEnd || date <= seasonEnd)).sort().reverse().map((date) => {
     const results = getSuperligaMatchResults(sonmacByDate, mapOverrides, manualNights, date);
     const captains = captainsByDate?.[date];
     const missingCaptains = !captains?.team1?.steamId || !captains?.team2?.steamId;
@@ -43,6 +46,8 @@ export type MundialConfig = {
   version: number;
   name?: string;
   seasonStart?: string;
+  /** Son dahil gece; yalnızca arşivlenen sezonlarda. */
+  seasonEnd?: string;
   /** Grup aşamasının gece sayısı; bu geceden sonraki geceler grup puanına sayılmaz. */
   groupStageLength?: number;
   groupCount?: number;

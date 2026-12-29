@@ -12,6 +12,7 @@ import {
   buildPlayersIndex,
   computeSuperligaStandings,
   DEFAULT_SUPERLIGA_SCORING,
+  describeCaptainBonus,
   type SuperligaConfig,
   type SuperligaManualNightsByDate,
   type SuperligaMapOverridesByDate,
@@ -36,7 +37,7 @@ function ScoringReference({ config }: { config: SuperligaConfig }) {
       <h4 className="mb-2 flex items-center gap-1 font-semibold"><Star className="h-4 w-4" />Puanlama</h4>
       <ul className="list-inside list-disc space-y-1 text-gray-700">
         <li>Kazanılan her haritadan <span className="font-medium">{s.winPoints} puan + averaj</span> (skor farkı) kazanılır.</li>
-        <li>Kaptanlar, kaptanlık yaptıkları her gece için <span className="font-medium">+{s.captainBonus} puan</span> alır.</li>
+        <li>Kaptanlar, kaptanlık yaptıkları her gece için <span className="font-medium">{describeCaptainBonus(s)} puan</span> alır.</li>
         <li>Uzatmaya giden haritalarda <span className="font-medium">kaybeden takım</span> her uzatma serisi için <span className="font-medium">+{s.overtimeConsolationPerSeries} teselli puanı</span> alır (en fazla {s.maxOvertimeConsolationSeries} seri = {s.maxOvertimeConsolationSeries * s.overtimeConsolationPerSeries} puan).</li>
         <li>Sıralama, oyuncunun <span className="font-medium">gece başına ortalama puanına</span> göre yapılır (toplam değil).</li>
         <li>Bir gecenin lige sayılması için <span className="font-medium">her iki takıma da kaptan atanmış olmalıdır</span>; kaptanı işlenmemiş geceler sıralamaya girmez.</li>

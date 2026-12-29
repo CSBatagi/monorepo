@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { ClipboardList } from 'lucide-react';
 import type { CaptainRecord } from '@/lib/batakAllStars';
 import type { MundialMatchNight } from '@/lib/mundial';
-import { computeMapPoints, type SuperligaConfig } from '@/lib/superliga';
+import { captainBonusFor, computeMapPoints, describeCaptainBonus, getCaptainNightResult, type SuperligaConfig } from '@/lib/superliga';
 import styles from './mundial.module.css';
 
 const STATUS_LABELS = {
@@ -14,10 +14,18 @@ const STATUS_LABELS = {
   'after-groups': 'Grup aşaması dışında',
 };
 const SOURCES = { demo: 'Demo', override: 'Elle eklenen harita', manual: 'Manuel gece' };
+const CAPTAIN_RESULTS = { win: 'Geceyi kazandı', draw: 'Berabere', loss: 'Geceyi kaybetti' };
 const score = (value: number) => Number.isFinite(value) ? value : '—';
 
-function Captain({ captain, nameOf }: { captain?: CaptainRecord | null; nameOf: (id: string) => string }) {
-  return <span>{captain?.steamId ? nameOf(captain.steamId) : 'Atanmadı'}</span>;
+function Captain({ night, teamKey, scoring, nameOf }: { night: MundialMatchNight; teamKey: 'team1' | 'team2'; scoring: SuperligaConfig['scoring']; nameOf: (id: string) => string }) {
+  const captain: CaptainRecord | null | undefined = night.captains?.[teamKey];
+  if (!captain?.steamId) return <span>Atanmadı</span>;
+  let bonus = '';
+  if (night.status === 'included' && typeof scoring.captainBonus !== 'number') {
+    const result = getCaptainNightResult(night.maps, captain, night.captains?.[teamKey === 'team1' ? 'team2' : 'team1']);
+    bonus = ` (${CAPTAIN_RESULTS[result]} · +${captainBonusFor(scoring.captainBonus, result)})`;
+  }
+  return <span>{nameOf(captain.steamId)}{bonus}</span>;
 }
 
 export default function MundialMatches({ nights, scoring, groupStageLength, nameOf, loading, error, onRetry }: {
@@ -70,8 +78,8 @@ export default function MundialMatches({ nights, scoring, groupStageLength, name
             <span className={styles.matchStatus} data-included={night.status === 'included'}>{STATUS_LABELS[night.status]}</span>
           </div>
           <div className={styles.matchCaptains}>
-            <span><b>{night.captains?.team1?.teamName || 'Takım 1'} kaptanı:</b> <Captain captain={night.captains?.team1} nameOf={nameOf} /></span>
-            <span><b>{night.captains?.team2?.teamName || 'Takım 2'} kaptanı:</b> <Captain captain={night.captains?.team2} nameOf={nameOf} /></span>
+            <span><b>{night.captains?.team1?.teamName || 'Takım 1'} kaptanı:</b> <Captain night={night} teamKey="team1" scoring={scoring} nameOf={nameOf} /></span>
+            <span><b>{night.captains?.team2?.teamName || 'Takım 2'} kaptanı:</b> <Captain night={night} teamKey="team2" scoring={scoring} nameOf={nameOf} /></span>
           </div>
           {night.status === 'missing-captains' && <p className={styles.message}>Her iki takımın kaptanı atanınca bu gece hesaba katılabilir.</p>}
           {night.status === 'after-groups' && <p className={styles.muted}>İlk {groupStageLength} sayılan geceden sonra oynandı; grup sıralamasını etkilemez. Eleme sonuçları Eleme Tablosu sekmesindedir.</p>}
@@ -101,7 +109,7 @@ export default function MundialMatches({ nights, scoring, groupStageLength, name
               );
             })}
           </div>
-          {night.status === 'included' && <p className={`${styles.muted} mt-3`}>Kaptan bonusu: gece başına +{scoring.captainBonus} puan. Harita puanları yukarıdaki takım sırasıyla gösterilir.</p>}
+          {night.status === 'included' && <p className={`${styles.muted} mt-3`}>Kaptan bonusu (gece başına): {describeCaptainBonus(scoring)} puan. Harita puanları yukarıdaki takım sırasıyla gösterilir.</p>}
         </article>
       ))}
     </div>

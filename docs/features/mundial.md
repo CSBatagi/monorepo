@@ -1,4 +1,9 @@
-# Batak Mundial (active season)
+# Batak Mundial (archived season)
+
+Batak Mundial ended on 2026-12-28. The active season is
+[Kaptan-ı Batak](kaptan-i-batak.md), which shares this code and format with its
+own config, draw and results. `/mundial` stays available read-only for the draw;
+its groups, matches and bracket keep working.
 
 Batak Mundial follows Superliga. Pots are seeded from the final Superliga
 standings (1-4 → pot 1, 5-8 → pot 2, …), a draw places one player from each pot
@@ -35,6 +40,7 @@ report a played map if it is missing from the list.
 
 - `seasonStart`: first scored night (inclusive). Superliga's `seasonEnd` in
   `superliga_config.json` is the day before, so a night never counts in both.
+- `seasonEnd`: last night (inclusive); set because the season is archived.
 - `groupStageLength`: number of scored nights in the group stage. Later nights
   (knockout matches) do not change group standings.
 - `pots`: Steam IDs per pot, in seeding order.
@@ -54,7 +60,7 @@ The draw is live and click-driven. Nothing is drawn in advance.
 
 - **Who can drive it:** Steam admins (`steam_members.is_admin`) plus the Steam IDs
   in `drawOperators` in the config (Uncle Iroh). `src/lib/mundialServer.ts`
-  checks this server-side in the `/api/live/mundial` proxy for `draw-start`,
+  checks this server-side in the `/api/live/<season>` proxy for `draw-start`,
   `draw-next` and `draw-reset`. The page asks `/api/mundial/operator` only to
   decide which buttons to show. The acting user's name comes from the verified
   session.
@@ -112,7 +118,7 @@ still meet only in the final.
 
 ## Archive
 
-Previous formats (Superliga, Token Wars, All-Stars, Domination) are removed from
+Previous formats (Batak Mundial, Superliga, Token Wars, All-Stars, Domination) are removed from
 the home pages and main navigation. Their pages still work and are listed at
 `/arsiv` (`src/lib/archivedFormats.ts`). Each shows `ArchivedFormatBanner`.
 Superliga reads its own date range from static stats history, so a later global
@@ -120,7 +126,4 @@ season change does not empty it.
 
 ## Next season
 
-Build the new pots from this season's standings, update `pots`, `seasonStart`
-and `groupStageLength`, and set the previous season end date. Then run
-**Kurayı sıfırla** and draw again. To keep this season viewable, first move it to the
-archive with its own config and table keys.
+See [`kaptan-i-batak.md`](kaptan-i-batak.md#next-season).

@@ -41,6 +41,7 @@ import {
   displayNameForSteamId,
   getMainLeagueMapsForDate,
   DEFAULT_SUPERLIGA_SCORING,
+  describeCaptainBonus,
   type SuperligaConfig,
   type SuperligaManualNight,
   type SuperligaManualNightsByDate,
@@ -821,7 +822,7 @@ export function ManualNightPanel({
               ))}
               <div className="mt-1 border-t pt-1 text-xs font-medium">
                 Toplam — <span className="text-purple-700">{t1Label}: {preview.t1}</span> · <span className="text-indigo-700">{t2Label}: {preview.t2}</span>
-                <span className="ml-1 text-gray-500">(kaptanlara +{scoring.captainBonus} eklenir)</span>
+                <span className="ml-1 text-gray-500">(kaptan bonusu ayrıca eklenir: {describeCaptainBonus(scoring)})</span>
               </div>
             </div>
           ) : (

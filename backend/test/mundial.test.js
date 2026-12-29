@@ -67,7 +67,10 @@ describe('buildMundialDraw', () => {
   });
 });
 
-describe('/live/mundial routes', () => {
+describe.each([
+  ['mundial', 'mundial_state', 'mundial'],
+  ['kaptan-i-batak', 'kaptan_i_batak_state', 'kaptan_i_batak'],
+])('/live/%s routes', (slug, table, versionKey) => {
   let app, pool;
   beforeEach(() => {
     pool = { query: jest.fn(), connect: jest.fn() };
@@ -81,7 +84,7 @@ describe('/live/mundial routes', () => {
         { key: 'draw', value: { groups: [] } },
         { key: 'ko:qf1', value: { winnerSteamId: '1' } },
       ] });
-    const res = await request(app).get('/live/mundial?v=1');
+    const res = await request(app).get(`/live/${slug}?v=1`);
     expect(res.status).toBe(200);
     expect(res.body.version).toBe(3);
     expect(res.body.draw).toEqual({ groups: [] });
@@ -91,24 +94,24 @@ describe('/live/mundial routes', () => {
 
   test('draw-start opens an empty ceremony and refuses a second start', async () => {
     pool.query.mockImplementation(async (sql) => {
-      if (sql.includes('INSERT INTO mundial_state')) return { rows: [{ key: 'draw' }] };
+      if (sql.includes(`INSERT INTO ${table}`)) return { rows: [{ key: 'draw' }] };
       return { rows: [{ version: '4' }] };
     });
-    const res = await request(app).post('/live/mundial/draw-start').send({ pots: POTS, groupCount: 4 });
+    const res = await request(app).post(`/live/${slug}/draw-start`).send({ pots: POTS, groupCount: 4 });
     expect(res.status).toBe(200);
     expect(res.body.draw.steps).toEqual([]);
     expect(res.body.draw.groups.map((g) => g.players)).toEqual([[], [], [], []]);
 
     pool.query.mockImplementation(async (sql) => {
-      if (sql.includes('INSERT INTO mundial_state')) return { rows: [] };
+      if (sql.includes(`INSERT INTO ${table}`)) return { rows: [] };
       return { rows: [{ version: '4' }] };
     });
-    const again = await request(app).post('/live/mundial/draw-start').send({ pots: POTS, groupCount: 4 });
+    const again = await request(app).post(`/live/${slug}/draw-start`).send({ pots: POTS, groupCount: 4 });
     expect(again.status).toBe(409);
   });
 
   test('draw-start validates pots before touching the database', async () => {
-    const res = await request(app).post('/live/mundial/draw-start').send({ pots: [pot(1, ['10001', '10002', '10003'])], groupCount: 2 });
+    const res = await request(app).post(`/live/${slug}/draw-start`).send({ pots: [pot(1, ['10001', '10002', '10003'])], groupCount: 2 });
     expect(res.status).toBe(400);
     expect(pool.query).not.toHaveBeenCalled();
   });
@@ -119,12 +122,12 @@ describe('/live/mundial routes', () => {
     pool.query.mockResolvedValue({ rows: [{ version: '7' }] });
     let stored = createDrawState(POTS, 4);
     client.query.mockImplementation(async (sql, params) => {
-      if (sql.startsWith('SELECT value FROM mundial_state')) return { rows: [{ value: stored }] };
-      if (sql.startsWith('UPDATE mundial_state')) { stored = JSON.parse(params[0]); return { rows: [] }; }
+      if (sql.startsWith(`SELECT value FROM ${table}`)) return { rows: [{ value: stored }] };
+      if (sql.startsWith(`UPDATE ${table}`)) { stored = JSON.parse(params[0]); return { rows: [] }; }
       return { rows: [] };
     });
 
-    const first = await request(app).post('/live/mundial/draw-next').send({ cursor: 0, byName: 'Uncle Iroh' });
+    const first = await request(app).post(`/live/${slug}/draw-next`).send({ cursor: 0, byName: 'Uncle Iroh' });
     expect(first.status).toBe(200);
     expect(first.body.reveal.kind).toBe('player');
     expect(first.body.cursor).toBe(1);
@@ -135,35 +138,43 @@ describe('/live/mundial routes', () => {
     expect(sql).toContain('COMMIT');
 
     // A second operator who still saw cursor 0 must not advance the draw again.
-    const stale = await request(app).post('/live/mundial/draw-next').send({ cursor: 0 });
+    const stale = await request(app).post(`/live/${slug}/draw-next`).send({ cursor: 0 });
     expect(stale.status).toBe(409);
     expect(stale.body.stale).toBe(true);
     expect(stored.steps).toHaveLength(1);
     expect(client.release).toHaveBeenCalledTimes(2);
 
-    const second = await request(app).post('/live/mundial/draw-next').send({ cursor: 1 });
+    const second = await request(app).post(`/live/${slug}/draw-next`).send({ cursor: 1 });
     expect(second.body.reveal.kind).toBe('group');
   });
 
   test('draw-next without a started draw returns 404', async () => {
     const client = { query: jest.fn().mockResolvedValue({ rows: [] }), release: jest.fn() };
     pool.connect.mockResolvedValue(client);
-    const res = await request(app).post('/live/mundial/draw-next').send({ cursor: 0 });
+    const res = await request(app).post(`/live/${slug}/draw-next`).send({ cursor: 0 });
     expect(res.status).toBe(404);
   });
 
   test('knockout result must name one of the two players as winner', async () => {
-    const res = await request(app).post('/live/mundial/knockout-set').send({ slot: 'qf1', player1SteamId: '1', player2SteamId: '2', winnerSteamId: '3' });
+    const res = await request(app).post(`/live/${slug}/knockout-set`).send({ slot: 'qf1', player1SteamId: '1', player2SteamId: '2', winnerSteamId: '3' });
     expect(res.status).toBe(400);
-    const badSlot = await request(app).post('/live/mundial/knockout-set').send({ slot: 'r16', player1SteamId: '1', player2SteamId: '2', winnerSteamId: '1' });
+    const badSlot = await request(app).post(`/live/${slug}/knockout-set`).send({ slot: 'r16', player1SteamId: '1', player2SteamId: '2', winnerSteamId: '1' });
     expect(badSlot.status).toBe(400);
   });
 
   test('deleting a quarter-final also clears the rounds that depend on it', async () => {
     pool.query.mockResolvedValue({ rows: [{ version: '5' }] });
-    const res = await request(app).post('/live/mundial/knockout-delete').send({ slot: 'qf3' });
+    const res = await request(app).post(`/live/${slug}/knockout-delete`).send({ slot: 'qf3' });
     expect(res.status).toBe(200);
-    const deleteCall = pool.query.mock.calls.find(([sql]) => sql.startsWith('DELETE FROM mundial_state'));
+    const deleteCall = pool.query.mock.calls.find(([sql]) => sql.startsWith(`DELETE FROM ${table}`));
     expect(deleteCall[1][0]).toEqual(['ko:qf3', 'ko:sf2', 'ko:final']);
+  });
+
+  test('draw-reset clears only this season', async () => {
+    pool.query.mockResolvedValue({ rows: [{ version: '6' }] });
+    const res = await request(app).post(`/live/${slug}/draw-reset`).send({});
+    expect(res.status).toBe(200);
+    expect(pool.query.mock.calls.filter(([sql]) => sql.startsWith('DELETE'))).toEqual([[`DELETE FROM ${table}`]]);
+    expect(pool.query.mock.calls.filter(([sql]) => sql.startsWith('UPDATE live_version'))[0][1]).toEqual([versionKey]);
   });
 });

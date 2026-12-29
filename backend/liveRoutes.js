@@ -887,184 +887,192 @@ router.post('/superliga-manual-nights/delete', async (req, res) => {
   }
 });
 
-// ─── Batak Mundial (kura + eleme tablosu) ────────────────────────────────────
-// Kura sonucu ve eleme maçları tek bir key/value tablosunda tutulur:
+// ─── Kupa sezonları: Batak Mundial, Kaptan-ı Batak (kura + eleme tablosu) ─────
+// Her sezonun kura sonucu ve eleme maçları kendi key/value tablosunda tutulur;
+// böylece yeni sezonun kurası arşivlenen sezonu etkilemez:
 //   'draw'      → kura durumu (torbalar, gruplar, şimdiye kadar açılan toplar)
 //   'ko:<slot>' → eleme maçı sonucu (qf1..qf4, sf1, sf2, final)
 // Gece puanlaması (kaptan, eksik maç, manuel gece) Superliga tablolarını kullanır.
+// Frontend karşılığı: frontend-nextjs/src/lib/cupSeasons.ts
+const CUP_SEASONS = [
+  { slug: 'mundial', table: 'mundial_state', versionKey: 'mundial' },
+  { slug: 'kaptan-i-batak', table: 'kaptan_i_batak_state', versionKey: 'kaptan_i_batak' },
+];
 
-router.get('/mundial', async (req, res) => {
-  try {
-    const clientVersion = parseInt(req.query.v) || 0;
-    const serverVersion = await getVersion('mundial');
-    if (clientVersion && clientVersion === serverVersion) {
-      return res.status(304).end();
-    }
-
-    const rows = await pool.query(`SELECT key, value FROM mundial_state`);
-    let draw = null;
-    const knockout = {};
-    for (const r of rows.rows) {
-      if (r.key === 'draw') draw = r.value;
-      else if (r.key.startsWith('ko:')) knockout[r.key.slice(3)] = r.value;
-    }
-
-    res.json({ version: serverVersion, serverTime: Date.now(), draw, knockout });
-  } catch (e) {
-    console.error('[live/mundial GET]', e.message);
-    res.status(500).json({ error: e.message });
-  }
-});
-
-// Kurayı açar: torbalar ve gruplar hazır, henüz top çekilmedi. Toplar
-// /mundial/draw-next ile tek tek, tıklandığı anda sunucuda çekilir.
-router.post('/mundial/draw-start', async (req, res) => {
-  try {
-    const { pots, groupCount, setByUid, setByName } = req.body || {};
-    let state;
+for (const { slug, table, versionKey } of CUP_SEASONS) {
+  router.get(`/${slug}`, async (req, res) => {
     try {
-      state = createDrawState(pots, Number(groupCount));
-    } catch (validationError) {
-      return res.status(400).json({ error: validationError.message });
+      const clientVersion = parseInt(req.query.v) || 0;
+      const serverVersion = await getVersion(versionKey);
+      if (clientVersion && clientVersion === serverVersion) {
+        return res.status(304).end();
+      }
+
+      const rows = await pool.query(`SELECT key, value FROM ${table}`);
+      let draw = null;
+      const knockout = {};
+      for (const r of rows.rows) {
+        if (r.key === 'draw') draw = r.value;
+        else if (r.key.startsWith('ko:')) knockout[r.key.slice(3)] = r.value;
+      }
+
+      res.json({ version: serverVersion, serverTime: Date.now(), draw, knockout });
+    } catch (e) {
+      console.error(`[live/${slug} GET]`, e.message);
+      res.status(500).json({ error: e.message });
     }
-    const draw = {
-      ...state,
-      createdAt: Date.now(),
-      setByUid: setByUid ? String(setByUid) : undefined,
-      setByName: setByName ? String(setByName).slice(0, 80) : undefined,
-    };
+  });
 
-    // Tek kura: aynı anda iki başlatma olursa yalnızca ilki kaydedilir.
-    const inserted = await pool.query(
-      `INSERT INTO mundial_state (key, value, updated_at) VALUES ('draw', $1, NOW())
-       ON CONFLICT (key) DO NOTHING RETURNING key`,
-      [JSON.stringify(draw)]
-    );
-    if (!inserted.rows.length) {
-      return res.status(409).json({ error: 'Kura zaten başladı. Yeniden başlatmak için önce sıfırlayın.' });
+  // Kurayı açar: torbalar ve gruplar hazır, henüz top çekilmedi. Toplar
+  // /<sezon>/draw-next ile tek tek, tıklandığı anda sunucuda çekilir.
+  router.post(`/${slug}/draw-start`, async (req, res) => {
+    try {
+      const { pots, groupCount, setByUid, setByName } = req.body || {};
+      let state;
+      try {
+        state = createDrawState(pots, Number(groupCount));
+      } catch (validationError) {
+        return res.status(400).json({ error: validationError.message });
+      }
+      const draw = {
+        ...state,
+        createdAt: Date.now(),
+        setByUid: setByUid ? String(setByUid) : undefined,
+        setByName: setByName ? String(setByName).slice(0, 80) : undefined,
+      };
+
+      // Tek kura: aynı anda iki başlatma olursa yalnızca ilki kaydedilir.
+      const inserted = await pool.query(
+        `INSERT INTO ${table} (key, value, updated_at) VALUES ('draw', $1, NOW())
+         ON CONFLICT (key) DO NOTHING RETURNING key`,
+        [JSON.stringify(draw)]
+      );
+      if (!inserted.rows.length) {
+        return res.status(409).json({ error: 'Kura zaten başladı. Yeniden başlatmak için önce sıfırlayın.' });
+      }
+
+      await bumpVersion(versionKey);
+      const version = await getVersion(versionKey);
+      res.json({ ok: true, version, draw });
+    } catch (e) {
+      console.error(`[live/${slug}/draw-start POST]`, e.message);
+      res.status(500).json({ error: e.message });
     }
+  });
 
-    await bumpVersion('mundial');
-    const version = await getVersion('mundial');
-    res.json({ ok: true, version, draw });
-  } catch (e) {
-    console.error('[live/mundial/draw-start POST]', e.message);
-    res.status(500).json({ error: e.message });
-  }
-});
+  // Bir sonraki topu açar. `cursor` istemcinin gördüğü açılmış top sayısıdır;
+  // iki kişi aynı anda tıklarsa ikincisi 409 alır ve kura iki kez ilerlemez.
+  router.post(`/${slug}/draw-next`, async (req, res) => {
+    const { cursor, byName } = req.body || {};
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const row = await client.query(`SELECT value FROM ${table} WHERE key = 'draw' FOR UPDATE`);
+      const current = row.rows[0]?.value;
+      if (!current) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Kura başlatılmadı.' });
+      }
+      if (!Array.isArray(current.steps) || isDrawComplete(current)) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'Kura tamamlandı.' });
+      }
+      if (!Number.isInteger(cursor) || cursor !== revealCount(current)) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'Bu top az önce çekildi; ekran güncelleniyor.', stale: true });
+      }
 
-// Bir sonraki topu açar. `cursor` istemcinin gördüğü açılmış top sayısıdır;
-// iki kişi aynı anda tıklarsa ikincisi 409 alır ve kura iki kez ilerlemez.
-router.post('/mundial/draw-next', async (req, res) => {
-  const { cursor, byName } = req.body || {};
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const row = await client.query(`SELECT value FROM mundial_state WHERE key = 'draw' FOR UPDATE`);
-    const current = row.rows[0]?.value;
-    if (!current) {
-      await client.query('ROLLBACK');
-      return res.status(404).json({ error: 'Kura başlatılmadı.' });
+      const { state, reveal } = advanceDraw(current, undefined, { by: byName ? String(byName).slice(0, 80) : undefined });
+      await client.query(`UPDATE ${table} SET value = $1, updated_at = NOW() WHERE key = 'draw'`, [JSON.stringify(state)]);
+      await bumpVersion(versionKey, client);
+      await client.query('COMMIT');
+      const version = await getVersion(versionKey);
+      res.json({ ok: true, version, reveal, cursor: revealCount(state) });
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => {});
+      console.error(`[live/${slug}/draw-next POST]`, e.message);
+      res.status(500).json({ error: e.message });
+    } finally {
+      client.release();
     }
-    if (!Array.isArray(current.steps) || isDrawComplete(current)) {
-      await client.query('ROLLBACK');
-      return res.status(409).json({ error: 'Kura tamamlandı.' });
+  });
+
+  // Kurayı ve ona bağlı tüm eleme sonuçlarını siler.
+  router.post(`/${slug}/draw-reset`, async (req, res) => {
+    try {
+      await pool.query(`DELETE FROM ${table}`);
+      await bumpVersion(versionKey);
+      const version = await getVersion(versionKey);
+      res.json({ ok: true, version });
+    } catch (e) {
+      console.error(`[live/${slug}/draw-reset POST]`, e.message);
+      res.status(500).json({ error: e.message });
     }
-    if (!Number.isInteger(cursor) || cursor !== revealCount(current)) {
-      await client.query('ROLLBACK');
-      return res.status(409).json({ error: 'Bu top az önce çekildi; ekran güncelleniyor.', stale: true });
+  });
+
+  router.post(`/${slug}/knockout-set`, async (req, res) => {
+    try {
+      const { slot, player1SteamId, player2SteamId, winnerSteamId, score, date, setByUid, setByName, setAt } = req.body || {};
+      if (!KNOCKOUT_SLOTS.includes(slot)) {
+        return res.status(400).json({ error: 'invalid slot' });
+      }
+      const p1 = String(player1SteamId || '').trim();
+      const p2 = String(player2SteamId || '').trim();
+      const winner = String(winnerSteamId || '').trim();
+      if (!p1 || !p2 || p1 === p2) {
+        return res.status(400).json({ error: 'two different players required' });
+      }
+      if (winner !== p1 && winner !== p2) {
+        return res.status(400).json({ error: 'winner must be one of the players' });
+      }
+      if (date != null && date !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(String(date))) {
+        return res.status(400).json({ error: 'date must be YYYY-MM-DD' });
+      }
+
+      const value = {
+        player1SteamId: p1,
+        player2SteamId: p2,
+        winnerSteamId: winner,
+        score: score ? String(score).trim().slice(0, 20) : undefined,
+        date: date ? String(date) : undefined,
+        setByUid: setByUid ? String(setByUid) : undefined,
+        setByName: setByName ? String(setByName).slice(0, 80) : undefined,
+        setAt: Number.isFinite(Number(setAt)) ? Number(setAt) : Date.now(),
+      };
+
+      await pool.query(
+        `INSERT INTO ${table} (key, value, updated_at) VALUES ($1, $2, NOW())
+         ON CONFLICT (key) DO UPDATE SET value = $2, updated_at = NOW()`,
+        [`ko:${slot}`, JSON.stringify(value)]
+      );
+
+      await bumpVersion(versionKey);
+      const version = await getVersion(versionKey);
+      res.json({ ok: true, version });
+    } catch (e) {
+      console.error(`[live/${slug}/knockout-set POST]`, e.message);
+      res.status(500).json({ error: e.message });
     }
+  });
 
-    const { state, reveal } = advanceDraw(current, undefined, { by: byName ? String(byName).slice(0, 80) : undefined });
-    await client.query(`UPDATE mundial_state SET value = $1, updated_at = NOW() WHERE key = 'draw'`, [JSON.stringify(state)]);
-    await bumpVersion('mundial', client);
-    await client.query('COMMIT');
-    const version = await getVersion('mundial');
-    res.json({ ok: true, version, reveal, cursor: revealCount(state) });
-  } catch (e) {
-    await client.query('ROLLBACK').catch(() => {});
-    console.error('[live/mundial/draw-next POST]', e.message);
-    res.status(500).json({ error: e.message });
-  } finally {
-    client.release();
-  }
-});
+  router.post(`/${slug}/knockout-delete`, async (req, res) => {
+    try {
+      const { slot } = req.body || {};
+      if (!KNOCKOUT_SLOTS.includes(slot)) {
+        return res.status(400).json({ error: 'invalid slot' });
+      }
+      const keys = [slot, ...KNOCKOUT_DEPENDENTS[slot]].map((s) => `ko:${s}`);
+      await pool.query(`DELETE FROM ${table} WHERE key = ANY($1)`, [keys]);
 
-// Kurayı ve ona bağlı tüm eleme sonuçlarını siler.
-router.post('/mundial/draw-reset', async (req, res) => {
-  try {
-    await pool.query(`DELETE FROM mundial_state`);
-    await bumpVersion('mundial');
-    const version = await getVersion('mundial');
-    res.json({ ok: true, version });
-  } catch (e) {
-    console.error('[live/mundial/draw-reset POST]', e.message);
-    res.status(500).json({ error: e.message });
-  }
-});
-
-router.post('/mundial/knockout-set', async (req, res) => {
-  try {
-    const { slot, player1SteamId, player2SteamId, winnerSteamId, score, date, setByUid, setByName, setAt } = req.body || {};
-    if (!KNOCKOUT_SLOTS.includes(slot)) {
-      return res.status(400).json({ error: 'invalid slot' });
+      await bumpVersion(versionKey);
+      const version = await getVersion(versionKey);
+      res.json({ ok: true, version });
+    } catch (e) {
+      console.error(`[live/${slug}/knockout-delete POST]`, e.message);
+      res.status(500).json({ error: e.message });
     }
-    const p1 = String(player1SteamId || '').trim();
-    const p2 = String(player2SteamId || '').trim();
-    const winner = String(winnerSteamId || '').trim();
-    if (!p1 || !p2 || p1 === p2) {
-      return res.status(400).json({ error: 'two different players required' });
-    }
-    if (winner !== p1 && winner !== p2) {
-      return res.status(400).json({ error: 'winner must be one of the players' });
-    }
-    if (date != null && date !== '' && !/^\d{4}-\d{2}-\d{2}$/.test(String(date))) {
-      return res.status(400).json({ error: 'date must be YYYY-MM-DD' });
-    }
-
-    const value = {
-      player1SteamId: p1,
-      player2SteamId: p2,
-      winnerSteamId: winner,
-      score: score ? String(score).trim().slice(0, 20) : undefined,
-      date: date ? String(date) : undefined,
-      setByUid: setByUid ? String(setByUid) : undefined,
-      setByName: setByName ? String(setByName).slice(0, 80) : undefined,
-      setAt: Number.isFinite(Number(setAt)) ? Number(setAt) : Date.now(),
-    };
-
-    await pool.query(
-      `INSERT INTO mundial_state (key, value, updated_at) VALUES ($1, $2, NOW())
-       ON CONFLICT (key) DO UPDATE SET value = $2, updated_at = NOW()`,
-      [`ko:${slot}`, JSON.stringify(value)]
-    );
-
-    await bumpVersion('mundial');
-    const version = await getVersion('mundial');
-    res.json({ ok: true, version });
-  } catch (e) {
-    console.error('[live/mundial/knockout-set POST]', e.message);
-    res.status(500).json({ error: e.message });
-  }
-});
-
-router.post('/mundial/knockout-delete', async (req, res) => {
-  try {
-    const { slot } = req.body || {};
-    if (!KNOCKOUT_SLOTS.includes(slot)) {
-      return res.status(400).json({ error: 'invalid slot' });
-    }
-    const keys = [slot, ...KNOCKOUT_DEPENDENTS[slot]].map((s) => `ko:${s}`);
-    await pool.query(`DELETE FROM mundial_state WHERE key = ANY($1)`, [keys]);
-
-    await bumpVersion('mundial');
-    const version = await getVersion('mundial');
-    res.json({ ok: true, version });
-  } catch (e) {
-    console.error('[live/mundial/knockout-delete POST]', e.message);
-    res.status(500).json({ error: e.message });
-  }
-});
+  });
+}
 
 // ─── Batak Super Kupa ────────────────────────────────────────────────────────
 

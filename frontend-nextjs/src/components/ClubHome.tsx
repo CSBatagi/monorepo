@@ -3,7 +3,8 @@
 import Link from "next/link";
 import LastNightCard from "./LastNightCard";
 import ClubQuotes from "./ClubQuotes";
-import { ArrowRight, ArrowUpRight, BarChart3, Check, ClipboardList, Crosshair, Crown, Film, Flag, Globe2, ListOrdered, Swords, Target, TrendingUp, Trophy, Users } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BarChart3, Check, ClipboardList, Crosshair, Crown, Film, Flag, ListOrdered, ShipWheel, Swords, Target, TrendingUp, Trophy, Users } from "lucide-react";
+import { ACTIVE_SEASON } from "@/lib/archivedFormats";
 import { useSession } from "@/contexts/SessionContext";
 import { useLivePolling } from "@/lib/useLivePolling";
 
@@ -47,7 +48,7 @@ export default function ClubHome() {
     </section>
     <LastNightCard />
     <div className="club-home-quick-links">
-      <Link prefetch={false} href="/mundial" className="club-mundial-shortcut"><Globe2 size={34} strokeWidth={1.3} /><span><small>AKTİF SEZON</small><strong>Batak Mundial</strong><span>Gruplar, eşleşmeler ve kupa yolu</span></span><ArrowUpRight size={20} /></Link>
+      <Link prefetch={false} href={ACTIVE_SEASON.href} className="club-mundial-shortcut"><ShipWheel size={34} strokeWidth={1.3} /><span><small>AKTİF SEZON</small><strong>{ACTIVE_SEASON.label}</strong><span>Gruplar, eşleşmeler ve kaptan ganimeti</span></span><ArrowUpRight size={20} /></Link>
       <nav className="club-replay-shortcuts" aria-label="Maç arşivi">{[{ href: '/mac-sonuclari', label: 'Maç sonuçları', icon: Flag }, { href: '/mac-videolari', label: 'Maç tekrarları', icon: Film }].map(({ href, label, icon: Icon }) => <Link prefetch={false} href={href} key={href}><Icon size={19} /><span>{label}</span><ArrowUpRight size={16} /></Link>)}</nav>
     </div>
     <section className="club-analysis-section" aria-labelledby="club-analysis-title"><div><p className="club-eyebrow">SKOR TABELASI YALAN SÖYLEMEZ</p><h2 id="club-analysis-title">Kim taşımış,<br />kim yatmış?</h2><p>“Ben kötü oynamadım” diyenleri alalım.<br />Rakamlar burada, bahaneler WhatsApp’ta.</p><Link prefetch={false} href="/oyuncular" className="club-secondary-button"><Users size={18} /> Tayfaya bak <ArrowUpRight size={16} /></Link><Link prefetch={false} href="/gecenin-mvpsi" className="club-mvp-link"><Crown size={18} /> Gecenin MVP’sini seç <ArrowRight size={15} /></Link></div>

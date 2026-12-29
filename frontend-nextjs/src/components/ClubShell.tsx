@@ -4,8 +4,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Archive, ArrowUpRight, BarChart3, ChevronRight, ClipboardList, Crosshair, Crown, Download, Film, Flag, Globe2, Home, LayoutTemplate, ListOrdered, LogOut, Menu, Moon, Settings, Swords, Target, TrendingUp, Trophy, Users, X } from "lucide-react";
-import { ARCHIVE_HREF, findArchivedFormat } from "@/lib/archivedFormats";
+import { Archive, ArrowUpRight, BarChart3, ChevronRight, ClipboardList, Crosshair, Crown, Download, Film, Flag, Home, LayoutTemplate, ListOrdered, LogOut, Menu, Moon, Settings, ShipWheel, Swords, Target, TrendingUp, Trophy, Users, X } from "lucide-react";
+import { ACTIVE_SEASON, ARCHIVE_HREF, findArchivedFormat } from "@/lib/archivedFormats";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useSession } from "@/contexts/SessionContext";
 import ThemeToggle from "./ThemeToggle";
@@ -24,7 +24,7 @@ export const navigation = [
     { href: "/demolar", label: "Demolar", icon: Download },
   ] },
   { label: "REKABET", links: [
-    { href: "/mundial", label: "Batak Mundial", icon: Globe2 },
+    { href: ACTIVE_SEASON.href, label: ACTIVE_SEASON.label, icon: ShipWheel },
     { href: "/gecenin-mvpsi", label: "Gecenin MVP’si", icon: Crown },
     { href: ARCHIVE_HREF, label: "Arşiv", icon: Archive },
   ] },

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Crown, Trophy } from 'lucide-react';
 import type { useSession } from '@/contexts/SessionContext';
 import { deleteMundialKnockoutResult, setMundialKnockoutResult } from '@/lib/liveApi';
+import type { CupSeason } from '@/lib/cupSeasons';
 import type { BracketEntrant, BracketMatch, MundialKnockoutSlot } from '@/lib/mundial';
 import { CLEAR_ATTENDANCE_PASSWORD, getErrorMessage } from '@/components/superliga/SuperligaPanels';
 import styles from './mundial.module.css';
@@ -37,12 +38,14 @@ function PlayerLine({
 }
 
 function MatchCard({
+  season,
   match,
   nameOf,
   user,
   provisional,
   onChanged,
 }: {
+  season: CupSeason;
   match: BracketMatch;
   nameOf: (steamId: string) => string;
   user: SessionUser;
@@ -75,7 +78,7 @@ function MatchCard({
     setSaving(true);
     setError(null);
     try {
-      await setMundialKnockoutResult({
+      await setMundialKnockoutResult(season.slug, {
         slot: match.slot,
         player1SteamId: p1.steamId,
         player2SteamId: p2.steamId,
@@ -101,7 +104,7 @@ function MatchCard({
     if (password !== CLEAR_ATTENDANCE_PASSWORD) { setError('Hatalı şifre.'); return; }
     setSaving(true);
     try {
-      await deleteMundialKnockoutResult({ slot: match.slot });
+      await deleteMundialKnockoutResult(season.slug, { slot: match.slot });
       setEditing(false);
       await onChanged();
     } catch (e: unknown) {
@@ -151,6 +154,7 @@ function MatchCard({
 }
 
 export default function MundialBracket({
+  season,
   matches,
   championSteamId,
   nameOf,
@@ -159,6 +163,7 @@ export default function MundialBracket({
   seedsKnown,
   onChanged,
 }: {
+  season: CupSeason;
   matches: Record<MundialKnockoutSlot, BracketMatch>;
   championSteamId: string | null;
   nameOf: (steamId: string) => string;
@@ -168,7 +173,7 @@ export default function MundialBracket({
   onChanged: () => Promise<void> | void;
 }) {
   const card = (slot: MundialKnockoutSlot) => (
-    <MatchCard key={slot} match={matches[slot]} nameOf={nameOf} user={user} provisional={!groupStageComplete} onChanged={onChanged} />
+    <MatchCard key={slot} season={season} match={matches[slot]} nameOf={nameOf} user={user} provisional={!groupStageComplete} onChanged={onChanged} />
   );
 
   return (
@@ -202,7 +207,7 @@ export default function MundialBracket({
             {championSteamId ? (
               <>
                 <div className={styles.championName}>{nameOf(championSteamId)}</div>
-                <div>Batak Mundial Şampiyonu</div>
+                <div>{season.name} Şampiyonu</div>
               </>
             ) : (
               <div>Kupa sahibini bekliyor</div>

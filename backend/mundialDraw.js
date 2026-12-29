@@ -1,4 +1,4 @@
-// Batak Mundial kura çekimi — Dünya Kupası eleme grubu usulü, tıklamayla ilerler.
+// Kupa sezonları (Batak Mundial, Kaptan-ı Batak) kura çekimi — Dünya Kupası eleme grubu usulü, tıklamayla ilerler.
 //
 // Kura adım adım canlı çekilir: her tıklama tek bir top açar. Önce torbadan bir
 // oyuncu topu, sonra o oyuncunun grup topu (o torbadan henüz oyuncu almamış

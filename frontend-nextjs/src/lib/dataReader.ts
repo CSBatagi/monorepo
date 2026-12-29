@@ -16,6 +16,7 @@ export async function readJson(filename: string): Promise<any> {
     'token_wars_config.json',
     'superliga_config.json',
     'mundial_config.json',
+    'kaptan_i_batak_config.json',
   ];
   
   if (staticFiles.includes(filename)) {

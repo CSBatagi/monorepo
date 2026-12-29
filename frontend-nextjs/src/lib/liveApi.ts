@@ -5,6 +5,8 @@
  * Replaces Firebase RTDB set()/update() calls.
  */
 
+import type { CupSeasonSlug } from './cupSeasons';
+
 export async function livePost(path: string, body: Record<string, any>): Promise<any> {
   const res = await fetch(`/api/live/${path}`, {
     method: 'POST',
@@ -160,26 +162,26 @@ export function deleteSuperligaManualNight(fields: {
   return livePost('superliga-manual-nights', { action: 'delete', ...fields });
 }
 
-// --- Batak Mundial (kura + eleme) ---
+// --- Kupa sezonları: kura + eleme (Batak Mundial, Kaptan-ı Batak) ---
 
 /** Opens the draw ceremony (no balls drawn yet). Admins / draw operators only. */
-export function startMundialDraw(fields: {
+export function startMundialDraw(season: CupSeasonSlug, fields: {
   pots: Array<{ id: number; players: Array<{ steamId: string; name: string }> }>;
   groupCount: number;
 }) {
-  return livePost('mundial', { action: 'draw-start', ...fields });
+  return livePost(season, { action: 'draw-start', ...fields });
 }
 
 /** Opens the next ball. `cursor` is the number of balls this client has seen. */
-export function advanceMundialDraw(cursor: number) {
-  return livePost('mundial', { action: 'draw-next', cursor });
+export function advanceMundialDraw(season: CupSeasonSlug, cursor: number) {
+  return livePost(season, { action: 'draw-next', cursor });
 }
 
-export function resetMundialDraw() {
-  return livePost('mundial', { action: 'draw-reset' });
+export function resetMundialDraw(season: CupSeasonSlug) {
+  return livePost(season, { action: 'draw-reset' });
 }
 
-export function setMundialKnockoutResult(fields: {
+export function setMundialKnockoutResult(season: CupSeasonSlug, fields: {
   slot: string;
   player1SteamId: string;
   player2SteamId: string;
@@ -190,11 +192,11 @@ export function setMundialKnockoutResult(fields: {
   setByName?: string;
   setAt?: number;
 }) {
-  return livePost('mundial', { action: 'knockout-set', ...fields });
+  return livePost(season, { action: 'knockout-set', ...fields });
 }
 
-export function deleteMundialKnockoutResult(fields: { slot: string }) {
-  return livePost('mundial', { action: 'knockout-delete', ...fields });
+export function deleteMundialKnockoutResult(season: CupSeasonSlug, fields: { slot: string }) {
+  return livePost(season, { action: 'knockout-delete', ...fields });
 }
 
 // --- Super Kupa ---

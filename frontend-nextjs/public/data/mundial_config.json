@@ -2,6 +2,7 @@
   "version": 1,
   "name": "Batak Mundial",
   "seasonStart": "2026-09-25",
+  "seasonEnd": "2026-12-28",
   "groupStageLength": 15,
   "groupCount": 4,
   "scoring": {
