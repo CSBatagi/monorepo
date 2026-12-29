@@ -816,7 +816,7 @@ if (!TEST_MODE) {
       `CREATE TABLE IF NOT EXISTS superliga_manual_nights (date TEXT PRIMARY KEY, team1_name TEXT, team2_name TEXT, team1_players JSONB NOT NULL DEFAULT '[]', team2_players JSONB NOT NULL DEFAULT '[]', maps JSONB NOT NULL DEFAULT '[]', set_by_uid TEXT, set_by_name TEXT, set_at BIGINT, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`,
       // Batak Mundial — kura sonucu ('draw') ve eleme maçları ('ko:<slot>'); gece puanlaması Superliga tablolarını kullanır
       `CREATE TABLE IF NOT EXISTS mundial_state (key TEXT PRIMARY KEY, value JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`,
-      // Kaptan-ı Batak — Mundial'den sonraki sezon; aynı yapı, ayrı kura ve eleme kaydı
+      // Batak Mundial Sezon 2 — Mundial'den sonraki sezon; aynı yapı, ayrı kura ve eleme kaydı
       `CREATE TABLE IF NOT EXISTS kaptan_i_batak_state (key TEXT PRIMARY KEY, value JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`,
       // Admin table — email-based admin lookup
       `CREATE TABLE IF NOT EXISTS admins (email TEXT PRIMARY KEY, is_admin BOOLEAN NOT NULL DEFAULT TRUE, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`,

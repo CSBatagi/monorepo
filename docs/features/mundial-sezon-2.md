@@ -1,11 +1,11 @@
-# Kaptan-ı Batak (active season)
+# Batak Mundial Sezon 2 (active season)
 
-Kaptan-ı Batak follows Batak Mundial and keeps its format: pots, a live draw
+Batak Mundial Sezon 2 follows Batak Mundial and keeps its format: pots, a live draw
 into four groups, a 15-night group stage and an eight-player knockout. The one
 rule change is the captain bonus. Everything not listed here works as described
 in [`mundial.md`](mundial.md).
 
-Page: `/kaptan-i-batak`. Config: `frontend-nextjs/public/data/kaptan_i_batak_config.json`.
+Page: `/mundial-sezon-2`. Config: `frontend-nextjs/public/data/mundial_sezon_2_config.json`.
 
 ## Scoring
 
@@ -42,7 +42,11 @@ name, texts, config file and `archived` flag. `CUP_SEASONS` in
 | Season | Routes | Table | Version key |
 | --- | --- | --- | --- |
 | Batak Mundial | `/live/mundial` | `mundial_state` | `mundial` |
-| Kaptan-ı Batak | `/live/kaptan-i-batak` | `kaptan_i_batak_state` | `kaptan_i_batak` |
+| Batak Mundial Sezon 2 | `/live/mundial-sezon-2` | `kaptan_i_batak_state` | `kaptan_i_batak` |
+
+The season launched as "Kaptan-ı Batak" and was renamed the same day. Its table
+and version key keep the old name so no stored draw is lost, and `/kaptan-i-batak`
+redirects to the new page (`next.config.ts`).
 
 The frontend proxy rejects draw actions for archived seasons, so an old draw
 cannot be reset by accident. Knockout results stay editable for corrections.
@@ -51,6 +55,6 @@ cannot be reset by accident. Knockout results stay editable for corrections.
 
 1. Add the season to `cupSeasons.ts`, `CUP_SEASONS`, the table and version-key
    migrations in `backend/index.js`, and `dataReader.ts`.
-2. Add its config, page and two API route files (copy the `kaptan-i-batak` ones).
+2. Add its config, page and two API route files (copy the `mundial-sezon-2` ones).
 3. Set `seasonEnd` and `archived: true` for this season, then update
    `ACTIVE_SEASON` and the archive list in `src/lib/archivedFormats.ts`.

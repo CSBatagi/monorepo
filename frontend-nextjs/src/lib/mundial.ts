@@ -1,6 +1,6 @@
 /**
  * Kupa formatı – torbalı kura + grup aşaması + 8 kişilik eleme tablosu.
- * Batak Mundial ve Kaptan-ı Batak sezonları bu dosyayı paylaşır
+ * Batak Mundial ve Batak Mundial Sezon 2 sezonları bu dosyayı paylaşır
  * (sezon listesi: cupSeasons.ts).
  *
  * - Torbalar bir önceki sezonun sıralamasına göre oluşturulur.

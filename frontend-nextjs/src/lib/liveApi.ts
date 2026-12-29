@@ -162,7 +162,7 @@ export function deleteSuperligaManualNight(fields: {
   return livePost('superliga-manual-nights', { action: 'delete', ...fields });
 }
 
-// --- Kupa sezonları: kura + eleme (Batak Mundial, Kaptan-ı Batak) ---
+// --- Kupa sezonları: kura + eleme (Batak Mundial, Batak Mundial Sezon 2) ---
 
 /** Opens the draw ceremony (no balls drawn yet). Admins / draw operators only. */
 export function startMundialDraw(season: CupSeasonSlug, fields: {

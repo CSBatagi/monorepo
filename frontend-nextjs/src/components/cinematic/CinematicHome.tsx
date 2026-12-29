@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowDown, ArrowUpRight, Dices, MoveUpRight, ShipWheel, Swords, Trophy } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, Dices, MoveUpRight, Globe2, Swords, Trophy } from 'lucide-react';
 import { ACTIVE_SEASON } from '@/lib/archivedFormats';
 import { navigation } from '../ClubShell';
 import CinematicBriefing from './CinematicBriefing';
@@ -26,7 +26,7 @@ export default function CinematicHome() {
     <section className="cinema-chapter cinema-rivalry" id="rekabet" data-cinema-chapter="1" aria-labelledby="rivalry-title">
       <div className="cinema-section-copy"><p className="cinema-kicker">02 / HESAPLAŞMA VAKTİ</p><h2 id="rivalry-title">Dostluk maç<br /><span>başlayana kadar.</span></h2><p className="cinema-lede">Kim tepede, kim yine takıma suç atıyor?<br />Tablo burada. İtirazlar maçtan sonra.</p></div>
       <div className="cinema-competitions">
-        <Link prefetch={false} href={`${ACTIVE_SEASON.href}?sekme=gruplar`} className="cinema-competition"><div className="cinema-card-top"><span>01 / GRUPLAR</span><ArrowUpRight size={22} /></div><ShipWheel className="cinema-emblem" strokeWidth={.6} /><div><h3>{ACTIVE_SEASON.label}</h3><p>Beşer kişilik gruplar. İlk iki çeyrek finale.</p></div><span className="cinema-card-cta">TABLOYA BAK <MoveUpRight size={15} /></span></Link>
+        <Link prefetch={false} href={`${ACTIVE_SEASON.href}?sekme=gruplar`} className="cinema-competition"><div className="cinema-card-top"><span>01 / GRUPLAR</span><ArrowUpRight size={22} /></div><Globe2 className="cinema-emblem" strokeWidth={.6} /><div><h3>{ACTIVE_SEASON.label}</h3><p>Beşer kişilik gruplar. İlk iki çeyrek finale.</p></div><span className="cinema-card-cta">TABLOYA BAK <MoveUpRight size={15} /></span></Link>
         <Link prefetch={false} href={`${ACTIVE_SEASON.href}?sekme=kura`} className="cinema-competition"><div className="cinema-card-top"><span>02 / KURA</span><ArrowUpRight size={22} /></div><Dices className="cinema-emblem" strokeWidth={.6} /><div><h3>Kura Çekimi</h3><p>Torbalar hazır. Ölüm grubu kimin?</p></div><span className="cinema-card-cta">KURAYA GİT <MoveUpRight size={15} /></span></Link>
         <Link prefetch={false} href={`${ACTIVE_SEASON.href}?sekme=eleme`} className="cinema-competition"><div className="cinema-card-top"><span>03 / KUPA</span><ArrowUpRight size={22} /></div><Trophy className="cinema-emblem" strokeWidth={.6} /><div><h3>Eleme Tablosu</h3><p>Çeyrek, yarı, final. Kupa bir tane.</p></div><span className="cinema-card-cta">EŞLEŞMELERİ GÖR <MoveUpRight size={15} /></span></Link>
       </div>

@@ -69,7 +69,7 @@ describe('buildMundialDraw', () => {
 
 describe.each([
   ['mundial', 'mundial_state', 'mundial'],
-  ['kaptan-i-batak', 'kaptan_i_batak_state', 'kaptan_i_batak'],
+  ['mundial-sezon-2', 'kaptan_i_batak_state', 'kaptan_i_batak'],
 ])('/live/%s routes', (slug, table, versionKey) => {
   let app, pool;
   beforeEach(() => {

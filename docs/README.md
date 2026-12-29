@@ -31,7 +31,7 @@ Use this folder as the canonical context source.
 - Steam website login and migration: [`features/steam-login.md`](features/steam-login.md)
 - Community server skins and equipment: [`features/server-cosmetics.md`](features/server-cosmetics.md)
 - Team picker balance suggestions and the formula behind them: [`features/team-balancer.md`](features/team-balancer.md)
-- Active season (Kaptan-ı Batak), captain bonus and adding the next season: [`features/kaptan-i-batak.md`](features/kaptan-i-batak.md)
+- Active season (Batak Mundial Sezon 2), captain bonus and adding the next season: [`features/mundial-sezon-2.md`](features/mundial-sezon-2.md)
 - Cup format shared with Batak Mundial (archived): draw ceremony, bracket and archived formats: [`features/mundial.md`](features/mundial.md)
 - Mobile app and notifications plan: [`features/mobile-app-notifications.md`](features/mobile-app-notifications.md)
 - Performance and memory budget: [`../PERFORMANCE_REPORT.md`](../PERFORMANCE_REPORT.md)

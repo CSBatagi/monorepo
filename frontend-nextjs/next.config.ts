@@ -10,6 +10,10 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_BASE_PATH: currentBasePath, // Expose basePath to the client
   },
+  async redirects() {
+    // Mundial Sezon 2 launched as "Kaptan-ı Batak"; keep links shared under that name working.
+    return [{ source: '/kaptan-i-batak', destination: '/mundial-sezon-2', permanent: false }];
+  },
   experimental: {
     optimizePackageImports: ['lucide-react'],
   },

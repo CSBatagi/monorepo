@@ -887,7 +887,7 @@ router.post('/superliga-manual-nights/delete', async (req, res) => {
   }
 });
 
-// ─── Kupa sezonları: Batak Mundial, Kaptan-ı Batak (kura + eleme tablosu) ─────
+// ─── Kupa sezonları: Batak Mundial, Batak Mundial Sezon 2 (kura + eleme tablosu) ─────
 // Her sezonun kura sonucu ve eleme maçları kendi key/value tablosunda tutulur;
 // böylece yeni sezonun kurası arşivlenen sezonu etkilemez:
 //   'draw'      → kura durumu (torbalar, gruplar, şimdiye kadar açılan toplar)
@@ -896,7 +896,8 @@ router.post('/superliga-manual-nights/delete', async (req, res) => {
 // Frontend karşılığı: frontend-nextjs/src/lib/cupSeasons.ts
 const CUP_SEASONS = [
   { slug: 'mundial', table: 'mundial_state', versionKey: 'mundial' },
-  { slug: 'kaptan-i-batak', table: 'kaptan_i_batak_state', versionKey: 'kaptan_i_batak' },
+  // Sezon ilk olarak "Kaptan-ı Batak" adıyla açıldı; tablo adı veri kaybolmasın diye aynı kaldı.
+  { slug: 'mundial-sezon-2', table: 'kaptan_i_batak_state', versionKey: 'kaptan_i_batak' },
 ];
 
 for (const { slug, table, versionKey } of CUP_SEASONS) {

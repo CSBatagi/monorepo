@@ -404,7 +404,7 @@ export default function MundialDraw({
   };
 
   const startedAt = draw ? new Date(draw.createdAt).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' }) : '';
-  const seasonTitle = season.name.toLocaleUpperCase('tr');
+  const seasonTitle = season.name.toUpperCase();
   const stageLabel = rehearsal
     ? 'PROVA KURA · KAYDEDİLMEZ, SADECE SENDE'
     : replayCursor !== null ? 'TEKRAR · KURA TÖRENİ'

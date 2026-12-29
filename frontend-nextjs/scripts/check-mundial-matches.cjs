@@ -170,8 +170,8 @@ test('public panel renders scores, sources, captains and reasons, and guards loa
   assert.ok(renderToStaticMarkup(React.createElement(Matches, { ...props, nights: [] })).includes('henüz maç kaydı yok'));
 });
 
-// ── Kaptan-ı Batak: captain bonus depends on the night's result ──────────────
-const kaptanConfig = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../public/data/kaptan_i_batak_config.json'), 'utf8'));
+// ── Batak Mundial Sezon 2: captain bonus depends on the night's result ──────────────
+const kaptanConfig = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../public/data/mundial_sezon_2_config.json'), 'utf8'));
 const mundialConfig = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../public/data/mundial_config.json'), 'utf8'));
 
 function captainNight(maps, extra = {}) {

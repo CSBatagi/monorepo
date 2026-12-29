@@ -3,7 +3,7 @@
  * sayfası, ayar dosyası ve canlı verisi vardır; kod ortaktır. Backend karşılığı:
  * backend/liveRoutes.js CUP_SEASONS.
  */
-export type CupSeasonSlug = 'mundial' | 'kaptan-i-batak';
+export type CupSeasonSlug = 'mundial' | 'mundial-sezon-2';
 
 export type CupSeason = {
   slug: CupSeasonSlug;
@@ -31,14 +31,14 @@ export const CUP_SEASONS: Record<CupSeasonSlug, CupSeason> = {
     potsNote: 'Torbalar Superliga sezon sonu sıralamasına göre oluşturuldu (1-4 → 1. torba, 5-8 → 2. torba …).',
     scoringTitle: 'Puanlama (Superliga ile aynı)',
   },
-  'kaptan-i-batak': {
-    slug: 'kaptan-i-batak',
-    name: 'Kaptan-ı Batak',
-    configFile: 'kaptan_i_batak_config.json',
+  'mundial-sezon-2': {
+    slug: 'mundial-sezon-2',
+    name: 'Batak Mundial Sezon 2',
+    configFile: 'mundial_sezon_2_config.json',
     archived: false,
-    heroKicker: "YENİ SEZON · MUNDIAL'İN DEVAMI",
+    heroKicker: "YENİ SEZON · MUNDIAL DEVAM EDİYOR",
     heroText: `${HERO_TEXT} Bu sezon ganimet kaptanın: bonus, gecenin sonucuna göre büyüyor.`,
-    potsNote: 'Torbalar Batak Mundial gece ortalamalarına göre oluşturuldu (1-4 → 1. torba, 5-8 → 2. torba …). 5 geceden az oynayanlar son torbada.',
+    potsNote: 'Torbalar Mundial 1. sezon gece ortalamalarına göre oluşturuldu (1-4 → 1. torba, 5-8 → 2. torba …). 5 geceden az oynayanlar son torbada.',
     scoringTitle: 'Puanlama',
   },
 };

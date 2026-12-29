@@ -1,7 +1,7 @@
 # Batak Mundial (archived season)
 
 Batak Mundial ended on 2026-12-28. The active season is
-[Kaptan-ı Batak](kaptan-i-batak.md), which shares this code and format with its
+[Batak Mundial Sezon 2](mundial-sezon-2.md), which shares this code and format with its
 own config, draw and results. `/mundial` stays available read-only for the draw;
 its groups, matches and bracket keep working.
 
@@ -126,4 +126,4 @@ season change does not empty it.
 
 ## Next season
 
-See [`kaptan-i-batak.md`](kaptan-i-batak.md#next-season).
+See [`mundial-sezon-2.md`](mundial-sezon-2.md#next-season).
